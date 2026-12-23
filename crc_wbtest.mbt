@@ -40,3 +40,12 @@ test "parity_of returns the data CRC" {
   let m = hex_to_bytes("2000183859c38d").unwrap()
   assert_eq(parity_of(m, 32), 0x11835B)
 }
+
+///|
+/// A DF4 frame whose parity is not the address it claims: the remainder
+/// is 9CC565 while the CSV address column says 4CA565. pyModeS derives the
+/// same 9CC565, so this is a property of the frame, not of a decoder.
+test "a corrupted address-parity frame recovers its true remainder" {
+  let m = hex_to_bytes("A03F40002EC423613A3527BE77D1").unwrap()
+  assert_eq(crc24(m), 0x9CC565)
+}

@@ -70,4 +70,5 @@ jobs:
           /tmp/pmd-venv/bin/pip install -q pyModeS
 
       - name: Compare every corpus frame field by field
-        run: /tmp/pmd-venv/bin/python scripts/crosscheck.py
+        run: |
+          /tmp/pmd-venv/bin/python scripts/crosscheck.py --real-corpus /tmp/pmd-corpus

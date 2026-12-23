@@ -54,7 +54,7 @@ test "DF21 Comm-B with BDS 2,0 callsign" {
   let r = decode_commb(f)
   assert_eq(r.squawk, Some("1200"))
   assert_eq(r.altitude_ft, None)
-  assert_eq(r.bds, 0x20)
+  assert_eq(r.mb_format_byte, 0x20)
   assert_eq(r.callsign, Some("KLM1023"))
 }
 
@@ -67,7 +67,7 @@ test "Comm-B without BDS 2,0 format id" {
   let r = decode_commb(f)
   assert_eq(r.df, 21)
   assert_eq(r.squawk, Some("1200"))
-  assert_eq(r.bds, 0x40)
+  assert_eq(r.mb_format_byte, 0x40)
   assert_eq(r.callsign, None)
 }
 

@@ -118,7 +118,7 @@ pub(all) struct CommBReply {
   df : Int32
   altitude_ft : Int32?
   squawk : String?
-  bds : Int32
+  mb_format_byte : Int32
   callsign : String?
 }
 

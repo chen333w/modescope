@@ -73,6 +73,11 @@ the resolved latitude and longitude are reported on the second frame.
 (within 180 NM airborne, 45 NM surface). `--icao 4840D6` supplies the address
 for the parity-dependent formats.
 
+Comm-B frames report `mb_format_byte`, the top byte of the MB payload, not a
+register name. The byte is a format identifier for BDS 1,0/1,7/2,0/3,0 but is
+payload for the heuristic registers 4,0/5,0/6,0, so naming it a register would
+be a guess this library does not make.
+
 ## Library
 
 ```moonbit nocheck
@@ -99,14 +104,22 @@ python3 -m venv /tmp/pmd-venv
 /tmp/pmd-venv/bin/python scripts/crosscheck.py
 ```
 
-The corpus covers every format the library decodes: DF17 identification,
-airborne position (even and odd), velocity (subtypes 1 and 3), surface
-position; DF0, DF4, DF5, DF11, DF16, DF20, DF21. 110 fields are compared. The
-comparison found the one real bug this project has had so far: the CRC
-recurrence tested `top ^ bit` instead of `top`, which is invisible on a
-self-consistent DF17 frame but recovers `D4D3CB` instead of the aircraft
-address from a DF4 parity field. The fixed recurrence is pinned by
-`crc_wbtest.mbt`.
+The curated corpus covers every format the library decodes: DF17
+identification, airborne position (even and odd), velocity (subtypes 1 and
+3), surface position; DF0, DF4, DF5, DF11, DF16, DF20, DF21. The comparison
+found the one real bug this project has had so far: the CRC recurrence tested
+`top ^ bit` instead of `top`, which is invisible on a self-consistent DF17
+frame but recovers `D4D3CB` instead of the aircraft address from a DF4 parity
+field. The fixed recurrence is pinned by `crc_wbtest.mbt`.
+
+`--real-corpus DIR` additionally runs pyModeS's shipped real-traffic samples
+(2000 ADS-B frames, 5000 DF20, 5000 DF21, downloaded at run time; they are
+GPL-3.0 and not committed here). Against pyModeS 3.7 that compares 36,872
+fields with zero mismatches on altitude, squawk, callsign and every ADS-B
+field. Three of the 5000 DF20 rows carry a CSV address column that does not
+equal the frame's parity remainder, and pyModeS computes the same remainder
+as this decoder; the three frames are a property of the sample data, not of
+either decoder.
 
 ## Bounds
 

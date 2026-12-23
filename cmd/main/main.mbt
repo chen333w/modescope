@@ -181,6 +181,16 @@ fn velocity_json(v : @lib.AirborneVelocity) -> String {
 }
 
 ///|
+/// Format one byte as two upper-case hex digits.
+fn hex_byte(v : Int32) -> String {
+  let digits = "0123456789ABCDEF"
+  let buf = StringBuilder()
+  buf.write_char(digits.get_char((v >> 4) & 0xF).unwrap())
+  buf.write_char(digits.get_char(v & 0xF).unwrap())
+  buf.to_string()
+}
+
+///|
 /// Build the JSON fields for the non-ADS-B downlink formats (DF0/4/5/11/16/20/21),
 /// or an empty string for a DF17/18 frame. Each field set matches the
 /// reference decoder's names so the cross-check script can compare directly.
@@ -227,16 +237,16 @@ fn surveillance_fields(frame : @lib.Frame) -> String {
         (_, Some(s)) => ",\"squawk\":\"\{s}\""
         _ => ""
       }
-      let bds = if r.bds != 0 {
-        ",\"bds\":\"\{r.bds >> 4},\{r.bds & 0xF}\""
-      } else {
-        ""
-      }
+      // The top MB byte is a format identifier only for the registers that
+      // have one (1,0 = 0x10, 2,0 = 0x20, 3,0 = 0x30); for the heuristic
+      // registers 4,0/5,0/6,0 it is payload, so the field is reported by
+      // its hex byte and never as a guessed register number.
+      let fb = ",\"mb_format_byte\":\"\{hex_byte(r.mb_format_byte)}\""
       let cs = match r.callsign {
         Some(c) => ",\"callsign\":\"\{json_escape(c)}\""
         None => ""
       }
-      "\"flight_status\":0\{extra}\{bds}\{cs}"
+      "\"flight_status\":0\{extra}\{fb}\{cs}"
     }
     _ => ""
   }

@@ -171,8 +171,11 @@ pub(all) struct CommBReply {
   df : Int32
   altitude_ft : Int32?
   squawk : String?
-  /// Type code / BDS format identifier byte: the top byte of MB.
-  bds : Int32
+  /// The first eight bits of MB. This is a format identifier only for
+  /// BDS 1,0 / 1,7 / 2,0 / 3,0; for the heuristic registers 4,0/5,0/6,0 the
+  /// same byte is payload (a status bit and the top of a value), so it is
+  /// exposed as `mb_format_byte` and not as a register number.
+  mb_format_byte : Int32
   /// Callsign when the MB payload is BDS 2,0 (top byte 0x20 and every
   /// slot a valid character); `None` otherwise.
   callsign : String?
@@ -187,8 +190,8 @@ pub fn decode_commb(frame : Frame) -> CommBReply {
   let altitude_ft = if df == 20 { altitude_code_to_ft(ac_or_id) } else { None }
   let squawk = if df == 21 { Some(squawk_from_idcode(ac_or_id)) } else { None }
   let mb = frame.payload_me()
-  let bds = ((mb >> 48) & 0xFFL).to_int()
-  let callsign = if bds == 0x20 {
+  let mb_format_byte = ((mb >> 48) & 0xFFL).to_int()
+  let callsign = if mb_format_byte == 0x20 {
     let cs = callsign(mb & 0xFFFFFFFFFFFFL)
     // Every slot must be in the callsign alphabet: a space-only or
     // `#`-containing string is not a BDS 2,0 report.
@@ -200,5 +203,5 @@ pub fn decode_commb(frame : Frame) -> CommBReply {
   } else {
     None
   }
-  { df, altitude_ft, squawk, bds, callsign, }
+  { df, altitude_ft, squawk, mb_format_byte, callsign, }
 }
