@@ -540,21 +540,15 @@ struct PairState {
 }
 
 ///|
-/// Print usage text.
-fn usage() -> Unit {
-  println("modescope - decode Mode S / ADS-B frames")
-  println("")
-  println("  modescope <hex>...        decode each 14- or 28-char hex frame")
-  println("  modescope --file <path>   decode a feed file, one frame per line")
-  println("  modescope --json          emit JSON lines")
-  println(
-    "  modescope --ref lat,lon   resolve single-frame CPR against a reference",
-  )
-  println("")
-  println(
-    "Feed lines may carry a leading '*' and a trailing ';' as in dump1090",
-  )
-  println("--raw output; both are stripped.")
+/// The usage text, one line per entry. Kept as a value so the entry point
+/// and the tests share the exact text the CLI prints.
+fn usage_text() -> Array[String] {
+  [
+    "modescope - decode Mode S / ADS-B frames", "", "  modescope <hex>...        decode each 14- or 28-char hex frame",
+    "  modescope --file <path>   decode a feed file, one frame per line", "  modescope --json          emit JSON lines",
+    "  modescope --ref lat,lon   resolve single-frame CPR against a reference", "",
+    "Feed lines may carry a leading '*' and a trailing ';' as in dump1090", "--raw output; both are stripped.",
+  ]
 }
 
 ///|
@@ -653,19 +647,17 @@ fn decode_feed(
 }
 
 ///|
-/// Read a feed file and print each decoded frame.
-fn run_file(
+/// Read a feed file and return its decoded lines.
+fn read_feed(
   path : String,
   json : Bool,
   pos_ref : (Double, Double)?,
   icao : String,
-) -> Unit raise Failure {
+) -> Array[String] raise Failure {
   let text = @fs.read_file_to_string(path) catch {
     _ => raise Failure("cannot read \{path}")
   }
-  for line in decode_feed(text, json, pos_ref, icao) {
-    println(line)
-  }
+  decode_feed(text, json, pos_ref, icao)
 }
 
 ///|
@@ -697,35 +689,67 @@ fn trim(s : String) -> String {
 }
 
 ///|
-/// Entry point.
-fn main {
-  let args = @env.args()
+/// The outcome of one command-line invocation: the lines to print and the
+/// process exit code. Split out of `main` so every branch - help, no
+/// arguments, a feed file, direct frames, a bad frame - can be tested
+/// without spawning a process.
+struct CliResult {
+  lines : Array[String]
+  code : Int32
+}
+
+///|
+/// Run the command line against an argument list (with `argv[0]` first),
+/// collecting output lines and the exit code instead of printing or
+/// exiting.
+fn run_cli(args : Array[String]) -> CliResult {
+  let out : Array[String] = []
   let opts = parse_args(args) catch {
     e => {
-      println("modescope: \{e}")
-      usage()
-      @env.exit(1)
+      out.push("modescope: \{e}")
+      for line in usage_text() {
+        out.push(line)
+      }
+      return { lines: out, code: 1, }
     }
   }
   if opts.usage || (opts.frames.length() == 0 && opts.file == "") {
-    usage()
-    return
+    for line in usage_text() {
+      out.push(line)
+    }
+    return { lines: out, code: 0, }
   }
   if opts.file != "" {
-    run_file(opts.file, opts.json, opts.pos_ref, opts.icao) catch {
+    let feed = read_feed(opts.file, opts.json, opts.pos_ref, opts.icao) catch {
       e => {
-        println("modescope: \{e}")
-        @env.exit(1)
+        out.push("modescope: \{e}")
+        return { lines: out, code: 1, }
       }
+    }
+    for line in feed {
+      out.push(line)
     }
   }
   for i = 0; i < opts.frames.length(); i = i + 1 {
-    let out = decode_one(opts.frames[i], opts.json, opts.pos_ref, opts.icao) catch {
+    let decoded = decode_one(opts.frames[i], opts.json, opts.pos_ref, opts.icao) catch {
       e => {
-        println("modescope: \{e}")
-        @env.exit(1)
+        out.push("modescope: \{e}")
+        return { lines: out, code: 1, }
       }
     }
-    println(out)
+    out.push(decoded)
+  }
+  { lines: out, code: 0, }
+}
+
+///|
+/// Entry point.
+fn main {
+  let result = run_cli(@env.args())
+  for line in result.lines {
+    println(line)
+  }
+  if result.code != 0 {
+    @env.exit(result.code)
   }
 }

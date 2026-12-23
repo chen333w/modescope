@@ -431,29 +431,31 @@ test "decode_feed single position frame stays unresolved" {
 }
 
 ///|
-/// `run_file` prints each decoded frame; a missing file is a Failure.
-fn run_file_error(path : String) -> String {
-  run_file(path, true, None, "") catch {
-    e => return e.to_string()
-  }
+/// Run `read_feed`, returning the error text instead of the lines.
+fn read_feed_error(path : String) -> String {
+  let _ = read_feed(path, true, None, "") catch { e => return e.to_string() }
   ""
 }
 
 ///|
-/// `run_file` prints each decoded frame; a missing file is a Failure.
-test "run_file reads a feed" {
+/// `read_feed` returns the decoded lines of a feed file; a missing file is
+/// a Failure.
+test "read_feed reads a feed" {
   let path = "/tmp/modescope_wbtest_feed.hex"
   @fs.write_string_to_file(
     path, "8D4840D6202CC371C32CE0576098\n# comment\n2000183859c38d\n",
   ) catch {
     _ => fail("cannot write temp feed")
   }
-  // run_file prints to stdout; just check it does not raise on a valid
-  // file and raises on a missing one.
-  run_file(path, true, None, "") catch {
-    _ => fail("run_file raised")
+  let lines = read_feed(path, true, None, "") catch {
+    _ => {
+      fail("read_feed raised")
+      []
+    }
   }
-  let missing = run_file_error("/tmp/modescope_no_such_file.hex")
+  assert_eq(lines.length(), 2)
+  assert_true(lines[0].contains("KLM1023"))
+  let missing = read_feed_error("/tmp/modescope_no_such_file.hex")
   assert_true(missing.contains("cannot read"))
 }
 
@@ -631,4 +633,120 @@ test "JSON and human output for emergency reserved and other subtypes" {
   assert_true(other_h.contains("status sub=3"))
   let reserved_h = decode_one("8D400007E1E80800000000126FEC", false, None, "")
   assert_true(reserved_h.contains("status emergency=7 (reserved) squawk=1200"))
+}
+
+///|
+/// The usage text lists every option the argument parser accepts.
+test "usage_text documents the options" {
+  let text = usage_text().join("\n")
+  assert_true(text.contains("modescope --file <path>"))
+  assert_true(text.contains("modescope --json"))
+  assert_true(text.contains("modescope --ref lat,lon"))
+  assert_true(text.contains("leading '*' and a trailing ';'"))
+}
+
+///|
+/// `run_cli` with no arguments prints the usage text and exits 0.
+test "run_cli with no arguments prints usage" {
+  let r = run_cli(["modescope"])
+  assert_eq(r.code, 0)
+  assert_eq(r.lines.length(), usage_text().length())
+  assert_eq(r.lines[0], "modescope - decode Mode S / ADS-B frames")
+}
+
+///|
+/// `run_cli --help` prints usage and exits 0, same as no arguments.
+test "run_cli --help prints usage" {
+  let r = run_cli(["modescope", "--help"])
+  assert_eq(r.code, 0)
+  assert_eq(r.lines.join("\n"), usage_text().join("\n"))
+}
+
+///|
+/// A bad option is reported on the first line, usage follows, exit code 1.
+test "run_cli reports a bad option" {
+  let r = run_cli(["modescope", "--nope"])
+  assert_eq(r.code, 1)
+  assert_eq(r.lines[0], "modescope: Failure: unknown option: --nope")
+  assert_eq(r.lines[1], "modescope - decode Mode S / ADS-B frames")
+  assert_eq(r.lines.length(), usage_text().length() + 1)
+}
+
+///|
+/// Direct frames are decoded in order and the exit code is 0.
+test "run_cli decodes direct frames" {
+  let r = run_cli([
+    "modescope", "--json", "8D4840D6202CC371C32CE0576098", "8D485020994409940838175B284F",
+  ])
+  assert_eq(r.code, 0)
+  assert_eq(r.lines.length(), 2)
+  assert_true(r.lines[0].contains("\"callsign\":\"KLM1023\""))
+  assert_true(r.lines[1].contains("\"groundspeed\":159"))
+}
+
+///|
+/// A bad frame stops the run: the frames before it are kept, the error is
+/// the last line, exit code 1.
+test "run_cli stops at a bad frame" {
+  let r = run_cli(["modescope", "8D4840D6202CC371C32CE0576098", "xyz"])
+  assert_eq(r.code, 1)
+  assert_eq(r.lines.length(), 2)
+  assert_true(r.lines[0].contains("KLM1023"))
+  assert_true(r.lines[1].has_prefix("modescope: "))
+  assert_true(r.lines[1].contains("expected 14"))
+}
+
+///|
+/// A feed file is decoded into lines; a missing file exits 1 with the
+/// error and nothing else.
+test "run_cli reads a feed file and reports a missing one" {
+  let path = "/tmp/modescope_wbtest_cli_feed.hex"
+  @fs.write_string_to_file(
+    path, "# header\n8D4840D6202CC371C32CE0576098\n8D485020994409940838175B284F\n",
+  ) catch {
+    _ => fail("cannot write temp feed")
+  }
+  let r = run_cli(["modescope", "--json", "--file", path])
+  assert_eq(r.code, 0)
+  assert_eq(r.lines.length(), 2)
+  assert_true(r.lines[0].contains("KLM1023"))
+  let missing = run_cli([
+    "modescope", "--file", "/tmp/modescope_no_such_cli_file.hex",
+  ])
+  assert_eq(missing.code, 1)
+  assert_eq(missing.lines.length(), 1)
+  assert_true(missing.lines[0].contains("cannot read"))
+}
+
+///|
+/// A feed file and direct frames in one invocation: file rows first, then
+/// the direct frames.
+test "run_cli combines a feed file and direct frames" {
+  let path = "/tmp/modescope_wbtest_cli_feed2.hex"
+  @fs.write_string_to_file(path, "8D4840D6202CC371C32CE0576098\n") catch {
+    _ => fail("cannot write temp feed")
+  }
+  let r = run_cli([
+    "modescope", "--json", "--file", path, "8D485020994409940838175B284F",
+  ])
+  assert_eq(r.code, 0)
+  assert_eq(r.lines.length(), 2)
+  assert_true(r.lines[0].contains("KLM1023"))
+  assert_true(r.lines[1].contains("groundspeed"))
+}
+
+///|
+/// Human-readable output through run_cli with a reference and an address
+/// hint.
+test "run_cli passes --ref and --icao through" {
+  let r = run_cli([
+    "modescope", "--ref", "52.0,4.0", "--icao", "4840D6", "8D40621D58C382D690C8AC2863A7",
+    "2000183859c38d",
+  ])
+  assert_eq(r.code, 0)
+  assert_eq(r.lines.length(), 2)
+  assert_true(r.lines[0].contains("pos=(52.2572021484375,3.91937255859375)"))
+  assert_true(
+    r.lines[1].contains("DF4 crc=true crc24=4840D6 surveillance alt=38000 ft"),
+  )
 }

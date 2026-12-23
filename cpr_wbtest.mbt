@@ -355,3 +355,20 @@ test "surface local decode folds longitude past -180" {
   assert_true((lat - -0.17695999145507812).abs() < 0.000000001)
   assert_true((lon - 179.83554258184918).abs() < 0.000000001)
 }
+
+///|
+/// An odd surface frame at a polar latitude has NL = 1, so the zone count
+/// nl - f drops to zero and the longitude span falls back to one zone of
+/// 90 degrees. pyModeS gives 87.67513469114141, 23.475723266601562 for
+/// these raw fields against lat_ref 88, lon_ref 0.
+test "surface local decode in a single-zone polar latitude" {
+  let pos = CprPosition::{
+    odd: true,
+    lat: 62380,
+    lon: 34189,
+    altitude_ft: None,
+  }
+  let (lat, lon) = cpr_surface_local(pos, 88.0, 0.0)
+  assert_true((lat - 87.67513469114141).abs() < 0.000000001)
+  assert_true((lon - 23.475723266601562).abs() < 0.000000001)
+}

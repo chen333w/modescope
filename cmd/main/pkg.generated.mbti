@@ -6,6 +6,8 @@ package "chen333w/modescope/cmd/main"
 // Errors
 
 // Types and methods
+type CliResult
+
 type Options
 
 type PairState

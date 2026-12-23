@@ -294,3 +294,25 @@ test "airborne position with unknown altitude" {
     _ => fail("expected AirbornePosition")
   }
 }
+
+///|
+/// Velocity frames with a negative GNSS-minus-barometric difference; the
+/// first has a positive vertical rate, the second a negative one. pyModeS
+/// reports -1000 for the difference and 640 / -640 fpm for the rate.
+test "velocity with negative geo-minus-baro" {
+  match decode_adsb(Frame::parse("8D406B9099006406402CA9406862")) {
+    AirborneVelocity(v) => {
+      assert_eq(v.groundspeed_kt, Some(110.0))
+      assert_eq(v.vertical_rate_fpm, Some(640))
+      assert_eq(v.geo_minus_baro_ft, Some(-1000))
+    }
+    _ => fail("expected AirborneVelocity")
+  }
+  match decode_adsb(Frame::parse("8D406B9099006406482CA92ECA6A")) {
+    AirborneVelocity(v) => {
+      assert_eq(v.vertical_rate_fpm, Some(-640))
+      assert_eq(v.geo_minus_baro_ft, Some(-1000))
+    }
+    _ => fail("expected AirborneVelocity")
+  }
+}
