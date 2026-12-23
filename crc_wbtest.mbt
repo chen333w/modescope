@@ -12,3 +12,31 @@ test "crc rejects a flipped bit" {
   let m = hex_to_bytes("8D4840D6202CC371C32CE0576099").unwrap()
   assert_true(crc24(m) != 0)
 }
+
+///|
+/// The recurrence on the outgoing bit: the DF4 frame 2000183859c38d has
+/// its parity XORed with 4840D6, so the remainder over the whole frame is
+/// the address. A recurrence that XORs the incoming bit into the decision
+/// gave D4D3CB here while still returning 0 for DF17.
+test "crc remainder recovers the address from address parity" {
+  let m = hex_to_bytes("2000183859c38d").unwrap()
+  assert_eq(crc24(m), 0x4840D6)
+}
+
+///|
+/// Address parity over a 56-bit Comm-B-like frame and the all-call reply
+/// (whose parity is its own CRC, no address): both must be zero when the
+/// parity is right.
+test "crc zero on a valid all-call reply" {
+  let m = hex_to_bytes("5d4840d6f8740f").unwrap()
+  assert_eq(crc24(m), 0)
+}
+
+///|
+/// The parity a transmitter should append to the data bits of the DF4
+/// frame is the remainder of the 32 data bits, which the frame holds as
+/// 0x59c38d XOR 4840D6 = 0x11835B.
+test "parity_of returns the data CRC" {
+  let m = hex_to_bytes("2000183859c38d").unwrap()
+  assert_eq(parity_of(m, 32), 0x11835B)
+}

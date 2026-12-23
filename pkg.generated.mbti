@@ -133,10 +133,12 @@ pub(all) struct Frame {
   df : Int32
   icao : String?
   crc_valid : Bool
+  crc_valid_known : Bool
   crc : Int32
   bytes : Bytes
 }
 pub fn Frame::parse(String) -> Self raise FrameError
+pub fn Frame::parse_with_icao(String, String) -> Self raise FrameError
 pub fn Frame::payload_me(Self) -> Int64
 pub fn Frame::typecode(Self) -> Int32
 

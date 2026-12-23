@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chen333w/modescope/cmd/main"
+
+// Values
+
+// Errors
+
+// Types and methods
+type Options
+
+type PairState
+
+// Type aliases
+
+// Traits

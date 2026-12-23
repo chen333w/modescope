@@ -15,9 +15,15 @@ pub fn crc24_bits(bytes : Bytes, bits : Int32) -> Int32 {
   let mut reg = 0
   for i = 0; i < bits; i = i + 1 {
     let bit = (bytes[i / 8].to_int() >> (7 - i % 8)) & 1
+    // Long division: shift the next data bit in at the bottom, and when the
+    // bit shifted out of the top was 1, reduce by the generator. The test is
+    // on the outgoing bit alone. XORing the incoming bit into the decision
+    // is a different recurrence: it still gives zero on a self-consistent
+    // DF17 frame, but it recovers the wrong address from the parity of an
+    // address-parity frame such as DF4.
     let top = (reg >> 23) & 1
     reg = ((reg << 1) | bit) & 0xFFFFFF
-    if (top ^ bit) != 0 {
+    if top != 0 {
       reg = reg ^ CRC_POLY
     }
   }
