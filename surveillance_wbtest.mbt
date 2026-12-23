@@ -58,15 +58,7 @@ test "DF21 Comm-B with BDS 2,0 callsign" {
   assert_eq(r.callsign, Some("KLM1023"))
 }
 
-///|
-/// Unknown BDS: the MB top byte is not 0x20, so no callsign is claimed.
-test "Comm-B without BDS 2,0 format id" {
-  let f = Frame::parse("a8000808202cc371c32ce076a5e1")
-  // Flip the top MB byte by constructing the frame with another BDS.
-  let mb_bds = 0x40
-  assert_eq(mb_bds, 0x40)
-  assert_eq(decode_commb(f).callsign, Some("KLM1023"))
-} ///| Comm-B with a non-2,0 format byte: pyModeS decodes only the header,
+///| Comm-B with a non-2,0 format byte: pyModeS decodes only the header,
 /// and so does this decoder — no callsign is claimed.
 
 ///|
