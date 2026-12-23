@@ -242,14 +242,111 @@ fn surveillance_fields(frame : @lib.Frame) -> String {
       // registers 4,0/5,0/6,0 it is payload, so the field is reported by
       // its hex byte and never as a guessed register number.
       let fb = ",\"mb_format_byte\":\"\{hex_byte(r.mb_format_byte)}\""
-      let cs = match r.callsign {
-        Some(c) => ",\"callsign\":\"\{json_escape(c)}\""
-        None => ""
+      let reg = match r.register {
+        @lib.DataLinkCapability(c) => bds10_json(c)
+        @lib.GicbCapability(codes) => {
+          let parts : Array[String] = []
+          for i = 0; i < codes.length(); i = i + 1 {
+            parts.push("\"\{codes[i]}\"")
+          }
+          ",\"bds\":\"1,7\",\"supported_bds\":[\{parts.join(",")}]"
+        }
+        @lib.AircraftIdentification(callsign~) =>
+          ",\"bds\":\"2,0\",\"callsign\":\"\{json_escape(callsign)}\""
+        @lib.AcasRa(ra) => ",\"bds\":\"3,0\"" + ra_json_fields(ra)
+        @lib.Unknown => ""
       }
-      "\"flight_status\":0\{extra}\{fb}\{cs}"
+      // The register fields (bds 1,0/1,7/2,0/3,0) follow the format byte;
+      // the callsign for BDS 2,0 is part of `reg`.
+      "\"flight_status\":0\{extra}\{fb}\{reg}"
     }
     _ => ""
   }
+}
+
+///|
+/// Build the JSON object for an aircraft status message (TC 28).
+fn status_json(s : @lib.AircraftStatus) -> String {
+  match s {
+    @lib.Emergency(e) => {
+      let et = match e.emergency_text {
+        Some(t) => "\"\{t}\""
+        None => "null"
+      }
+      "\"bds\":\"6,1\",\"typecode\":28,\"subtype\":1,\"emergency_state\":\{e.emergency_state},\"emergency_text\":\{et},\"squawk\":\"\{e.squawk}\""
+    }
+    @lib.AcasRaBroadcast(ra) =>
+      "\"bds\":\"6,1\",\"typecode\":28,\"subtype\":2" + ra_json_fields(ra)
+    @lib.Other(subtype~) =>
+      "\"bds\":\"6,1\",\"typecode\":28,\"subtype\":\{subtype}"
+  }
+}
+
+///|
+/// RA fields without the leading comma, shared by TC 28 subtype 2 and
+/// Comm-B BDS 3,0.
+fn ra_json_fields(ra : @lib.AcasRa) -> String {
+  let icao = match ra.threat_icao {
+    Some(v) => ",\"threat_icao\":\"\{v}\""
+    None => ""
+  }
+  let alt = match ra.threat_altitude_ft {
+    Some(v) => ",\"threat_altitude\":\{v}"
+    None => ""
+  }
+  let range = match ra.threat_range_nm {
+    Some(v) => ",\"threat_range\":\{fmt_double(v)}"
+    None => ""
+  }
+  let brg = match ra.threat_bearing_deg {
+    Some(v) => ",\"threat_bearing\":\{v}"
+    None => ""
+  }
+  ",\"threat_type_indicator\":\{ra.threat_type_indicator},\"issued_ra\":\{ra.issued_ra},\"corrective\":\{ra.corrective},\"downward_sense\":\{ra.downward_sense},\"increased_rate\":\{ra.increased_rate},\"sense_reversal\":\{ra.sense_reversal},\"altitude_crossing\":\{ra.altitude_crossing},\"positive\":\{ra.positive},\"no_below\":\{ra.no_below},\"no_above\":\{ra.no_above},\"no_left\":\{ra.no_left},\"no_right\":\{ra.no_right},\"ra_terminated\":\{ra.ra_terminated},\"multiple_threat\":\{ra.multiple_threat}\{icao}\{alt}\{range}\{brg}"
+}
+
+///|
+/// Build the JSON object for a target state and status message (TC 29).
+fn target_state_json(t : @lib.TargetStateAndStatus) -> String {
+  let alt = match t.selected_altitude_ft {
+    Some(v) => v.to_string()
+    None => "null"
+  }
+  let baro = match t.baro_pressure_setting_mb {
+    Some(v) => fmt_double(v)
+    None => "null"
+  }
+  let hdg = match t.selected_heading_deg {
+    Some(v) => fmt_double(v)
+    None => "null"
+  }
+  let opt_bool = fn(v : Bool?) -> String {
+    match v {
+      Some(b) => b.to_string()
+      None => "null"
+    }
+  }
+  "\"bds\":\"6,2\",\"typecode\":29,\"subtype\":\{t.subtype},\"selected_altitude\":\{alt},\"selected_altitude_source\":\"\{t.selected_altitude_source}\",\"baro_pressure_setting\":\{baro},\"selected_heading\":\{hdg},\"nac_p\":\{t.nac_p},\"nic_baro\":\{t.nic_baro},\"sil\":\{t.sil},\"autopilot\":\{opt_bool(t.autopilot)},\"vnav_mode\":\{opt_bool(t.vnav_mode)},\"altitude_hold_mode\":\{opt_bool(t.altitude_hold_mode)},\"approach_mode\":\{opt_bool(t.approach_mode)},\"lnav_mode\":\{opt_bool(t.lnav_mode)},\"tcas_operational\":\{t.tcas_operational}"
+}
+
+///|
+/// Build the JSON object for an operational status message (TC 31).
+fn operational_status_json(o : @lib.OperationalStatus) -> String {
+  let nb = match o.nic_baro {
+    Some(v) => ",\"nic_baro\":\{v}"
+    None => ""
+  }
+  let ss = match o.sil_supplement {
+    Some(v) => ",\"sil_supplement\":\{v}"
+    None => ""
+  }
+  "\"bds\":\"6,5\",\"typecode\":31,\"subtype\":\{o.subtype},\"capability_class\":\{o.capability_class},\"operational_mode\":\{o.operational_mode},\"version\":\{o.version},\"nic_supplement_a\":\{o.nic_supplement_a},\"nac_p\":\{o.nac_p},\"gva\":\{o.gva},\"sil\":\{o.sil},\"hrd\":\{o.hrd}\{nb}\{ss}"
+}
+
+///|
+/// BDS 1,0 fields in the reference decoder's names.
+fn bds10_json(c : @lib.DataLinkCapability) -> String {
+  ",\"bds\":\"1,0\",\"config\":\{c.config},\"overlay_command_capability\":\{c.overlay_command_capability},\"acas_operational\":\{c.acas_operational},\"mode_s_subnetwork_version\":\{c.mode_s_subnetwork_version},\"transponder_level5\":\{c.transponder_level5},\"mode_s_specific_services\":\{c.mode_s_specific_services},\"uplink_elm_throughput\":\{c.uplink_elm_throughput},\"downlink_elm_throughput\":\{c.downlink_elm_throughput},\"aircraft_identification_capability\":\{c.aircraft_identification_capability},\"squitter_capability\":\{c.squitter_capability},\"surveillance_identifier_code\":\{c.surveillance_identifier_code},\"common_usage_gicb_capability\":\{c.common_usage_gicb_capability},\"acas_hybrid_surveillance\":\{c.acas_hybrid_surveillance},\"acas_resolution_advisory\":\{c.acas_resolution_advisory},\"acas_rtca_version\":\{c.acas_rtca_version},\"dte_status\":\{c.dte_status}"
 }
 
 ///|
@@ -271,6 +368,9 @@ fn frame_json(
     @lib.AirbornePosition(p) => airborne_json(p)
     @lib.SurfacePosition(s) => surface_json(s)
     @lib.AirborneVelocity(v) => velocity_json(v)
+    @lib.AircraftStatus(s) => status_json(s)
+    @lib.TargetStateAndStatus(t) => target_state_json(t)
+    @lib.OperationalStatus(o) => operational_status_json(o)
     @lib.Reserved(typecode~) => "\"typecode\":\{typecode}"
   }
   let inner = if frame.df == 17 || frame.df == 18 {
@@ -358,9 +458,15 @@ fn human(
       }
       20 | 21 => {
         let r = @lib.decode_commb(frame)
-        match r.callsign {
-          Some(c) => "comm-b callsign=\{c}"
-          None => "comm-b"
+        match r.register {
+          @lib.AircraftIdentification(callsign~) =>
+            "comm-b callsign=\{callsign}"
+          @lib.DataLinkCapability(c) =>
+            "comm-b bds 1,0 subnetwork=\{c.mode_s_subnetwork_version}"
+          @lib.GicbCapability(codes) =>
+            "comm-b bds 1,7 supported=\{codes.length()}"
+          @lib.AcasRa(ra) => "comm-b bds 3,0 acas-ra issued=\{ra.issued_ra}"
+          @lib.Unknown => "comm-b mb=\{hex_byte(r.mb_format_byte)}"
         }
       }
       _ => "no decoder for this DF"
@@ -390,6 +496,32 @@ fn human(
         }
         "velocity sub=\{v.subtype} \{vr}"
       }
+      @lib.AircraftStatus(s) =>
+        match s {
+          @lib.Emergency(e) => {
+            let et = match e.emergency_text {
+              Some(t) => t
+              None => "reserved"
+            }
+            "status emergency=\{e.emergency_state} (\{et}) squawk=\{e.squawk}"
+          }
+          @lib.AcasRaBroadcast(ra) =>
+            "status acas-ra issued=\{ra.issued_ra} corrective=\{ra.corrective} downward=\{ra.downward_sense}"
+          @lib.Other(subtype~) => "status sub=\{subtype}"
+        }
+      @lib.TargetStateAndStatus(t) => {
+        let alt = match t.selected_altitude_ft {
+          Some(a) => "\{a} ft (\{t.selected_altitude_source})"
+          None => "none"
+        }
+        let hdg = match t.selected_heading_deg {
+          Some(h) => fmt_double(h)
+          None => "none"
+        }
+        "target-state alt=\{alt} heading=\{hdg}"
+      }
+      @lib.OperationalStatus(o) =>
+        "op-status sub=\{o.subtype} version=\{o.version} nac_p=\{o.nac_p} sil=\{o.sil}"
       @lib.Reserved(typecode~) => "typecode=\{typecode}"
     }
   }

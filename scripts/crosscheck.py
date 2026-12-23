@@ -46,12 +46,27 @@ CORPUS = [
     ("a0000e38402cc371c32ce0c12b51", "DF20 altitude", "4840D6"),
     ("02810e38ad7a98", "DF0 ACAS", "4840D6"),
     ("82810e38123456789abcdefaef38", "DF16 ACAS", "4840D6"),
+    ("8DA2C1B6E112B600000000760759", "DF17 TC28 aircraft status", None),
+    ("8D400004E1280800000000B7DF4E", "DF17 TC28 emergency squawk", None),
+    ("8D400003E2C00226AF37BC0B1079", "DF17 TC28 ACAS RA threat ICAO", None),
+    ("8D400005E280020B070CDF61C711", "DF17 TC28 ACAS RA threat alt/range", None),
+    ("8DA05629EA21485CBF3F8CADAEEB", "DF17 TC29 target state", None),
+    ("8D400010E80000000000007478B4", "DF17 TC29 all unavailable", None),
+    ("8D400000F8123456785A3A8E48D6", "DF17 TC31 operational status v2", None),
+    ("8D400013F8000000002510C79AA0", "DF17 TC31 operational status v1", None),
+    ("A000019910010080F500004315B2", "DF20 Comm-B BDS 1,0", "ABB3BE"),
+    ("A0000638FA81C10000000081A92F", "DF20 Comm-B BDS 1,7", "484CB8"),
+    ("A800080830C00206AF37BC0E3F19", "DF21 Comm-B BDS 3,0 threat ICAO", "4840D6"),
+    ("A80008083080020B070CDF1DA6EB", "DF21 Comm-B BDS 3,0 threat alt/range", "4840D6"),
 ]
 
 # Fields compared when both sides report them. pyModeS and modescope use the
-# same names for most; the map bridges the rest. `bds` is not compared: for
-# Comm-B frames pyModeS guesses a register while modescope reports the raw
-# MB format byte, and the two are different claims.
+# same names for most; the map bridges the rest. `bds` is compared only when
+# modescope emits one: modescope reports a register only when the frame has a
+# format identifier (1,0 / 1,7 / 2,0 / 3,0) or an ADS-B type code selects it
+# (6,1 / 6,2 / 6,5), whereas pyModeS also guesses heuristic registers 4,0/5,0/
+# 6,0 for Comm-B frames that carry no identifier. Those guesses are not
+# compared: the two are different claims.
 RENAMES = {
     "df": "df",
     "icao": "icao",
@@ -86,6 +101,64 @@ RENAMES = {
     "sensitivity_level": "sensitivity_level",
     "reply_information": "reply_information",
     "cross_link_capability": "cross_link_capability",
+    "bds": "bds",
+    "supported_bds": "supported_bds",
+    # BDS 1,0 data link capability report
+    "config": "config",
+    "overlay_command_capability": "overlay_command_capability",
+    "acas_operational": "acas_operational",
+    "mode_s_subnetwork_version": "mode_s_subnetwork_version",
+    "transponder_level5": "transponder_level5",
+    "mode_s_specific_services": "mode_s_specific_services",
+    "uplink_elm_throughput": "uplink_elm_throughput",
+    "downlink_elm_throughput": "downlink_elm_throughput",
+    "aircraft_identification_capability": "aircraft_identification_capability",
+    "squitter_capability": "squitter_capability",
+    "surveillance_identifier_code": "surveillance_identifier_code",
+    "common_usage_gicb_capability": "common_usage_gicb_capability",
+    "acas_hybrid_surveillance": "acas_hybrid_surveillance",
+    "acas_resolution_advisory": "acas_resolution_advisory",
+    "acas_rtca_version": "acas_rtca_version",
+    "dte_status": "dte_status",
+    # BDS 6,1 / 3,0 ACAS resolution advisory
+    "emergency_state": "emergency_state",
+    "threat_type_indicator": "threat_type_indicator",
+    "issued_ra": "issued_ra",
+    "corrective": "corrective",
+    "downward_sense": "downward_sense",
+    "increased_rate": "increased_rate",
+    "sense_reversal": "sense_reversal",
+    "altitude_crossing": "altitude_crossing",
+    "positive": "positive",
+    "no_below": "no_below",
+    "no_above": "no_above",
+    "no_left": "no_left",
+    "no_right": "no_right",
+    "ra_terminated": "ra_terminated",
+    "multiple_threat": "multiple_threat",
+    "threat_icao": "threat_icao",
+    "threat_altitude": "threat_altitude",
+    "threat_range": "threat_range",
+    "threat_bearing": "threat_bearing",
+    # BDS 6,2 target state and status
+    "selected_altitude": "selected_altitude",
+    "selected_altitude_source": "selected_altitude_source",
+    "baro_pressure_setting": "baro_pressure_setting",
+    "selected_heading": "selected_heading",
+    "nac_p": "nac_p",
+    "autopilot": "autopilot",
+    "vnav_mode": "vnav_mode",
+    "altitude_hold_mode": "altitude_hold_mode",
+    "approach_mode": "approach_mode",
+    "lnav_mode": "lnav_mode",
+    "tcas_operational": "tcas_operational",
+    # BDS 6,5 operational status
+    "capability_class": "capability_class",
+    "operational_mode": "operational_mode",
+    "version": "version",
+    "nic_supplement_a": "nic_supplement_a",
+    "hrd": "hrd",
+    "sil_supplement": "sil_supplement",
 }
 
 REAL_CORPORA = {

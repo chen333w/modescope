@@ -40,9 +40,14 @@ $ moon add chen333w/modescope
   preserved as `#`.
 - **ADS-B payloads** (`decode_adsb`): TC 1-4 identification and category,
   TC 5-8 surface position with the movement-speed bins, TC 9-18/20-22 airborne
-  position with surveillance status, NIC-B and NUCp, and TC 19 airborne
+  position with surveillance status, NIC-B and NUCp, TC 19 airborne
   velocity in all four subtypes (ground speed and airspeed, vertical rate,
-  GNSS-minus-barometric difference).
+  GNSS-minus-barometric difference), TC 28 aircraft status (emergency state
+  and squawk; ACAS resolution advisory broadcast), TC 29 target state and
+  status (selected altitude and source, barometric setting, selected
+  heading, autopilot/navigation modes, NACp/NICbaro/SIL), and TC 31
+  operational status (ADS-B version, capability class and operational mode
+  as raw 16-bit values, NIC supplement A, NACp, GVA, SIL, SIL supplement).
 - **CPR**: the NL longitude-zone function from the closed-form expression, the
   airborne and surface even/odd pair decoders, and local decoding against a
   reference position. Both forms fold the longitude into [-180, 180), so a fix
@@ -52,7 +57,9 @@ $ moon add chen333w/modescope
   sensitivity, reply information, altitude, MV as raw hex), DF4/5 short
   surveillance replies (flight status, downlink request, utility message),
   DF11 all-call replies (capability field), DF20/21 Comm-B (altitude or
-  squawk, BDS format byte, BDS 2,0 callsign when present).
+  squawk, BDS format byte, and the format-identified registers: BDS 1,0
+  data link capability report, BDS 1,7 GICB capability map, BDS 2,0
+  callsign, BDS 3,0 ACAS resolution advisory).
 
 ## Command line
 
@@ -74,10 +81,11 @@ the resolved latitude and longitude are reported on the second frame.
 (within 180 NM airborne, 45 NM surface). `--icao 4840D6` supplies the address
 for the parity-dependent formats.
 
-Comm-B frames report `mb_format_byte`, the top byte of the MB payload, not a
-register name. The byte is a format identifier for BDS 1,0/1,7/2,0/3,0 but is
-payload for the heuristic registers 4,0/5,0/6,0, so naming it a register would
-be a guess this library does not make.
+Comm-B frames always report `mb_format_byte`, the top byte of the MB payload.
+It is decoded as a register only for the format-identified registers (BDS 1,0,
+1,7, 2,0, 3,0); for the heuristic registers 4,0/5,0/6,0 the same byte is
+payload, and naming a register from it would be a guess this library does not
+make.
 
 ## Library
 
@@ -107,7 +115,9 @@ python3 -m venv /tmp/pmd-venv
 
 The curated corpus covers every format the library decodes: DF17
 identification, airborne position (even and odd), velocity (subtypes 1 and
-3), surface position; DF0, DF4, DF5, DF11, DF16, DF20, DF21. The comparison
+3), surface position, aircraft status (emergency and ACAS RA broadcast),
+target state and status, operational status; DF0, DF4, DF5, DF11, DF16, DF20,
+DF21 including the Comm-B registers BDS 1,0, 1,7, 2,0 and 3,0. The comparison
 found the one real bug this project has had so far: the CRC recurrence tested
 `top ^ bit` instead of `top`, which is invisible on a self-consistent DF17
 frame but recovers `D4D3CB` instead of the aircraft address from a DF4 parity
@@ -115,9 +125,9 @@ field. The fixed recurrence is pinned by `crc_wbtest.mbt`.
 
 `--real-corpus DIR` additionally runs pyModeS's shipped real-traffic samples
 (2000 ADS-B frames, 5000 DF20, 5000 DF21, downloaded at run time; they are
-GPL-3.0 and not committed here). Against pyModeS 3.7 that compares 36,872
-fields with zero mismatches on altitude, squawk, callsign and every ADS-B
-field. Three of the 5000 DF20 rows carry a CSV address column that does not
+GPL-3.0 and not committed here). Against pyModeS 3.7 that compares 42,125
+fields with zero mismatches on altitude, squawk, callsign, the register
+classification and every ADS-B field. Three of the 5000 DF20 rows carry a CSV address column that does not
 equal the frame's parity remainder, and pyModeS computes the same remainder
 as this decoder; the three frames are a property of the sample data, not of
 either decoder.
@@ -125,9 +135,13 @@ either decoder.
 ## Bounds
 
 - No RF or demodulation: the input is a hex frame after demodulation.
-- No Comm-B heuristic BDS inference: the MB payload is exposed raw and only
-  BDS 2,0, the register with a format identifier byte, is decoded to a
-  callsign. Guessing BDS 4,0/5,0/6,0 from timing or heuristics is out of scope.
+- No Comm-B heuristic BDS inference: only the registers with a format
+  identifier or fixed structure (BDS 1,0, 1,7, 2,0, 3,0) are decoded; the
+  MB payload is otherwise exposed raw. Guessing BDS 4,0/5,0/6,0 from timing
+  or heuristics is out of scope.
+- TC 31's capability class and operational mode are raw 16-bit values: their
+  sub-field layout varies by ADS-B version and subtype. TC 30 (operational
+  status extension) and TC 23-27 are not decoded and come back as Reserved.
 - No uplink interrogations (UF formats) and no DF24-31.
 - CPR pair resolution does not enforce the 10-second pair window: the caller
   or the feed reader decides how old the other half may be. `--file` resolves

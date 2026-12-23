@@ -34,25 +34,49 @@ pub fn crc_ok(Bytes) -> Bool
 
 pub fn decode_acas(Frame) -> AcasReply
 
+pub fn decode_acas_ra(Int64) -> AcasRa
+
 pub fn decode_adsb(Frame) -> Adsb
 
 pub fn decode_airborne_position(Int64, Int32) -> AirbornePosition
 
+pub fn decode_aircraft_status(Int64) -> AircraftStatus
+
 pub fn decode_allcall(Frame) -> AllCallReply
+
+pub fn decode_bds10(Int64) -> DataLinkCapability
 
 pub fn decode_commb(Frame) -> CommBReply
 
+pub fn decode_commb_payload(Int64) -> CommBRegister
+
 pub fn decode_identification(Int64, Int32) -> Identification
+
+pub fn decode_operational_status(Int64) -> OperationalStatus
 
 pub fn decode_surface_position(Int64, Int32) -> SurfacePosition
 
 pub fn decode_surveillance(Frame) -> SurveillanceReply
 
+pub fn decode_target_state(Int64) -> TargetStateAndStatus
+
 pub fn decode_velocity(Int64) -> AirborneVelocity
+
+pub fn emergency_text(Int32) -> String?
 
 pub fn flight_status_text(Int32) -> String?
 
+pub fn gicb_register_name(Int32) -> String?
+
+pub fn gicb_supported(Int64) -> Array[String]
+
 pub fn hex24(Int32) -> String
+
+pub fn is_bds10(Int64) -> Bool
+
+pub fn is_bds17(Int64) -> Bool
+
+pub fn is_bds30(Int64) -> Bool
 
 pub fn nuc_p_of(Int32) -> Int32
 
@@ -69,6 +93,27 @@ pub suberror FrameError {
 pub fn FrameError::to_string(Self) -> String
 
 // Types and methods
+pub(all) struct AcasRa {
+  threat_type_indicator : Int32
+  issued_ra : Bool
+  corrective : Bool
+  downward_sense : Bool
+  increased_rate : Bool
+  sense_reversal : Bool
+  altitude_crossing : Bool
+  positive : Bool
+  no_below : Bool
+  no_above : Bool
+  no_left : Bool
+  no_right : Bool
+  ra_terminated : Bool
+  multiple_threat : Bool
+  threat_icao : String?
+  threat_altitude_ft : Int32?
+  threat_range_nm : Double?
+  threat_bearing_deg : Int32?
+}
+
 pub(all) struct AcasReply {
   df : Int32
   on_ground : Bool
@@ -84,6 +129,9 @@ pub(all) enum Adsb {
   AirbornePosition(AirbornePosition)
   SurfacePosition(SurfacePosition)
   AirborneVelocity(AirborneVelocity)
+  AircraftStatus(AircraftStatus)
+  TargetStateAndStatus(TargetStateAndStatus)
+  OperationalStatus(OperationalStatus)
   Reserved(typecode~ : Int32)
 }
 
@@ -109,9 +157,23 @@ pub(all) struct AirborneVelocity {
   geo_minus_baro_ft : Int32?
 }
 
+pub(all) enum AircraftStatus {
+  Emergency(EmergencyStatus)
+  AcasRaBroadcast(AcasRa)
+  Other(subtype~ : Int32)
+}
+
 pub(all) struct AllCallReply {
   capability : Int32
   capability_text : String?
+}
+
+pub(all) enum CommBRegister {
+  DataLinkCapability(DataLinkCapability)
+  GicbCapability(Array[String])
+  AircraftIdentification(callsign~ : String)
+  AcasRa(AcasRa)
+  Unknown
 }
 
 pub(all) struct CommBReply {
@@ -119,6 +181,7 @@ pub(all) struct CommBReply {
   altitude_ft : Int32?
   squawk : String?
   mb_format_byte : Int32
+  register : CommBRegister
   callsign : String?
 }
 
@@ -127,6 +190,31 @@ pub struct CprPosition {
   lat : Int32
   lon : Int32
   altitude_ft : Int32?
+}
+
+pub(all) struct DataLinkCapability {
+  config : Bool
+  overlay_command_capability : Bool
+  acas_operational : Bool
+  mode_s_subnetwork_version : Int32
+  transponder_level5 : Bool
+  mode_s_specific_services : Bool
+  uplink_elm_throughput : Int32
+  downlink_elm_throughput : Int32
+  aircraft_identification_capability : Bool
+  squitter_capability : Bool
+  surveillance_identifier_code : Bool
+  common_usage_gicb_capability : Bool
+  acas_hybrid_surveillance : Bool
+  acas_resolution_advisory : Bool
+  acas_rtca_version : Int32
+  dte_status : Int32
+}
+
+pub(all) struct EmergencyStatus {
+  emergency_state : Int32
+  emergency_text : String?
+  squawk : String
 }
 
 pub(all) struct Frame {
@@ -148,6 +236,20 @@ pub(all) struct Identification {
   callsign : String
 }
 
+pub(all) struct OperationalStatus {
+  subtype : Int32
+  capability_class : Int32
+  operational_mode : Int32
+  version : Int32
+  nic_supplement_a : Int32
+  nac_p : Int32
+  gva : Int32
+  sil : Int32
+  nic_baro : Int32?
+  hrd : Int32
+  sil_supplement : Int32?
+}
+
 pub(all) struct SurfacePosition {
   typecode : Int32
   movement : Int32
@@ -165,6 +267,23 @@ pub(all) struct SurveillanceReply {
   utility_message : Int32
   altitude_ft : Int32?
   squawk : String?
+}
+
+pub(all) struct TargetStateAndStatus {
+  subtype : Int32
+  selected_altitude_ft : Int32?
+  selected_altitude_source : String
+  baro_pressure_setting_mb : Double?
+  selected_heading_deg : Double?
+  nac_p : Int32
+  nic_baro : Int32
+  sil : Int32
+  autopilot : Bool?
+  vnav_mode : Bool?
+  altitude_hold_mode : Bool?
+  approach_mode : Bool?
+  lnav_mode : Bool?
+  tcas_operational : Bool
 }
 
 // Type aliases

@@ -3,3 +3,6 @@ _build/
 .mooncakes/
 .DS_Store
 *.swp
+
+__pycache__/
+*.pyc

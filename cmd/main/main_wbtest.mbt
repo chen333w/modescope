@@ -229,8 +229,13 @@ test "JSON for DF11 all-call" {
 test "JSON for DF21 Comm-B reports the MB format byte" {
   let line = decode_one("a8000808202cc371c32ce076a5e1", true, None, "4840D6")
   assert_true(line.contains("\"mb_format_byte\":\"20\""))
+  assert_true(line.contains("\"bds\":\"2,0\""))
   assert_true(line.contains("\"callsign\":\"KLM1023\""))
-  assert_true(!line.contains("\"bds\""))
+  // A non-format-id byte is payload, not a register: no bds key.
+  let raw = decode_one("a8000808402cc371c32ce0e6cf2b", true, None, "4840D6")
+  assert_true(raw.contains("\"mb_format_byte\":\"40\""))
+  assert_true(!raw.contains("\"bds\""))
+  assert_true(!raw.contains("callsign"))
 }
 
 ///|
@@ -506,4 +511,124 @@ test "JSON for DF4 with unknown altitude" {
   assert_true(line.contains("\"flight_status\":0"))
   assert_true(!line.contains("\"altitude\""))
   assert_true(!line.contains("\"squawk\""))
+}
+
+///|
+/// JSON for the ADS-B status messages TC 28 / 29 / 31, field for field as
+/// the cross-check script compares them.
+test "JSON for aircraft status, target state and operational status" {
+  let st = decode_one("8DA2C1B6E112B600000000760759", true, None, "")
+  assert_true(st.contains("\"bds\":\"6,1\""))
+  assert_true(st.contains("\"subtype\":1"))
+  assert_true(st.contains("\"emergency_state\":0"))
+  assert_true(st.contains("\"emergency_text\":\"No emergency\""))
+  assert_true(st.contains("\"squawk\":\"6513\""))
+  let ra = decode_one("8D400003E2C00226AF37BC0B1079", true, None, "")
+  assert_true(ra.contains("\"subtype\":2"))
+  assert_true(ra.contains("\"threat_icao\":\"ABCDEF\""))
+  assert_true(ra.contains("\"issued_ra\":true"))
+  assert_true(ra.contains("\"ra_terminated\":true"))
+  let ar = decode_one("8D400005E280020B070CDF61C711", true, None, "")
+  assert_true(ar.contains("\"threat_altitude\":38000"))
+  assert_true(ar.contains("\"threat_range\":5"))
+  assert_true(ar.contains("\"threat_bearing\":183"))
+  let ts = decode_one("8DA05629EA21485CBF3F8CADAEEB", true, None, "")
+  assert_true(ts.contains("\"bds\":\"6,2\""))
+  assert_true(ts.contains("\"selected_altitude\":16992"))
+  assert_true(ts.contains("\"selected_altitude_source\":\"MCP/FCU\""))
+  assert_true(ts.contains("\"baro_pressure_setting\":1012.8"))
+  assert_true(ts.contains("\"selected_heading\":66.796875"))
+  assert_true(ts.contains("\"autopilot\":true"))
+  assert_true(ts.contains("\"altitude_hold_mode\":false"))
+  let ts0 = decode_one("8D400010E80000000000007478B4", true, None, "")
+  assert_true(ts0.contains("\"selected_altitude\":null"))
+  assert_true(ts0.contains("\"selected_altitude_source\":\"N/A\""))
+  assert_true(ts0.contains("\"autopilot\":null"))
+  let op = decode_one("8D400000F8123456785A3A8E48D6", true, None, "")
+  assert_true(op.contains("\"bds\":\"6,5\""))
+  assert_true(op.contains("\"capability_class\":4660"))
+  assert_true(op.contains("\"operational_mode\":22136"))
+  assert_true(op.contains("\"version\":2"))
+  assert_true(op.contains("\"nic_baro\":1"))
+  assert_true(op.contains("\"sil_supplement\":1"))
+  let op1 = decode_one("8D400013F8000000002510C79AA0", true, None, "")
+  assert_true(op1.contains("\"version\":1"))
+  assert_true(op1.contains("\"nic_baro\":0"))
+  assert_true(!op1.contains("sil_supplement"))
+  let ops = decode_one("8D400001F900FF0001482404C720", true, None, "")
+  assert_true(ops.contains("\"subtype\":1"))
+  assert_true(!ops.contains("nic_baro"))
+  assert_true(ops.contains("\"sil_supplement\":0"))
+}
+
+///|
+/// JSON for the Comm-B format-identified registers: BDS 1,0, 1,7, 3,0, and
+/// the unchanged raw behaviour for heuristic bytes.
+test "JSON for Comm-B registers" {
+  let b10 = decode_one("A000019910010080F500004315B2", true, None, "ABB3BE")
+  assert_true(b10.contains("\"mb_format_byte\":\"10\""))
+  assert_true(b10.contains("\"bds\":\"1,0\""))
+  assert_true(b10.contains("\"acas_operational\":true"))
+  assert_true(b10.contains("\"acas_rtca_version\":1"))
+  let b17 = decode_one("A0000638FA81C10000000081A92F", true, None, "484CB8")
+  assert_true(b17.contains("\"bds\":\"1,7\""))
+  assert_true(b17.contains("\"supported_bds\":[\"0,5\",\"0,6\""))
+  let b30 = decode_one("A800080830C00206AF37BC0E3F19", true, None, "4840D6")
+  assert_true(b30.contains("\"mb_format_byte\":\"30\""))
+  assert_true(b30.contains("\"bds\":\"3,0\""))
+  assert_true(b30.contains("\"threat_icao\":\"ABCDEF\""))
+  let unknown = decode_one("A8000808402cc371c32ce0e6cf2b", true, None, "4840D6")
+  assert_true(unknown.contains("\"mb_format_byte\":\"40\""))
+  assert_true(!unknown.contains("\"bds\""))
+}
+
+///|
+/// Human-readable output for the status messages and decoded Comm-B
+/// registers.
+test "human output for status messages and Comm-B registers" {
+  let st = decode_one("8DA2C1B6E112B600000000760759", false, None, "")
+  assert_true(st.contains("status emergency=0 (No emergency) squawk=6513"))
+  let ra = decode_one("8D400003E2C00226AF37BC0B1079", false, None, "")
+  assert_true(
+    ra.contains("status acas-ra issued=true corrective=true downward=false"),
+  )
+  let ts = decode_one("8DA05629EA21485CBF3F8CADAEEB", false, None, "")
+  assert_true(
+    ts.contains("target-state alt=16992 ft (MCP/FCU) heading=66.796875"),
+  )
+  let ts0 = decode_one("8D400010E80000000000007478B4", false, None, "")
+  assert_true(ts0.contains("target-state alt=none heading=none"))
+  let op = decode_one("8D400000F8123456785A3A8E48D6", false, None, "")
+  assert_true(op.contains("op-status sub=0 version=2 nac_p=10 sil=3"))
+  let b10 = decode_one("A000019910010080F500004315B2", false, None, "ABB3BE")
+  assert_true(b10.contains("comm-b bds 1,0 subnetwork=0"))
+  let b17 = decode_one("A0000638FA81C10000000081A92F", false, None, "484CB8")
+  assert_true(b17.contains("comm-b bds 1,7 supported=11"))
+  let b30 = decode_one("A800080830C00206AF37BC0E3F19", false, None, "4840D6")
+  assert_true(b30.contains("comm-b bds 3,0 acas-ra issued=true"))
+  let unknown = decode_one(
+    "a8000808402cc371c32ce0e6cf2b",
+    false,
+    None,
+    "4840D6",
+  )
+  assert_true(unknown.contains("comm-b mb=40"))
+}
+
+///|
+/// JSON and human output for a TC 28 subtype 1 frame with the reserved
+/// emergency state (null text), and for TC 28 subtypes this decoder keeps
+/// as Other.
+test "JSON and human output for emergency reserved and other subtypes" {
+  let reserved = decode_one("8D400007E1E80800000000126FEC", true, None, "")
+  assert_true(reserved.contains("\"emergency_state\":7"))
+  assert_true(reserved.contains("\"emergency_text\":null"))
+  let other = decode_one("8D400008E31234560000004AE21C", true, None, "")
+  assert_true(other.contains("\"bds\":\"6,1\""))
+  assert_true(other.contains("\"subtype\":3"))
+  assert_true(!other.contains("emergency_state"))
+  let other_h = decode_one("8D400008E31234560000004AE21C", false, None, "")
+  assert_true(other_h.contains("status sub=3"))
+  let reserved_h = decode_one("8D400007E1E80800000000126FEC", false, None, "")
+  assert_true(reserved_h.contains("status emergency=7 (reserved) squawk=1200"))
 }

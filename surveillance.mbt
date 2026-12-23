@@ -162,28 +162,73 @@ pub fn decode_allcall(frame : Frame) -> AllCallReply {
 }
 
 ///|
+/// The Comm-B registers this library decodes: the four that carry a format
+/// identifier or a fixed structure. The heuristic registers 4,0/5,0/6,0 are
+/// not guessed from the payload alone.
+pub(all) enum CommBRegister {
+  /// BDS 1,0, data link capability report (format byte 0x10).
+  DataLinkCapability(DataLinkCapability)
+  /// BDS 1,7, common usage GICB capability report (capability map).
+  GicbCapability(Array[String])
+  /// BDS 2,0, aircraft identification (format byte 0x20).
+  AircraftIdentification(callsign~ : String)
+  /// BDS 3,0, ACAS active resolution advisory (format byte 0x30).
+  AcasRa(AcasRa)
+  /// The MB payload did not match any format-identified register; the raw
+  /// bytes are still available through `mb_format_byte` and the frame.
+  Unknown
+}
+
+///|
 /// A decoded Comm-B reply (DF20 altitude + MB, or DF21 identity + MB).
-/// The MB payload is kept raw: which register it holds is not signalled
-/// by the frame, and guessing between BDS 4,0/5,0/6,0 is a separate
-/// problem from framing the message. BDS 2,0 (identification) is the one
-/// register with a format identifier byte, so it is the one decoded.
+/// The MB payload is matched against the format-identified registers only;
+/// for the heuristic registers 4,0/5,0/6,0 the same byte is payload (a
+/// status bit and the top of a value), so it is exposed as `mb_format_byte`
+/// and never as a guessed register number.
 pub(all) struct CommBReply {
   df : Int32
   altitude_ft : Int32?
   squawk : String?
   /// The first eight bits of MB. This is a format identifier only for
   /// BDS 1,0 / 1,7 / 2,0 / 3,0; for the heuristic registers 4,0/5,0/6,0 the
-  /// same byte is payload (a status bit and the top of a value), so it is
-  /// exposed as `mb_format_byte` and not as a register number.
+  /// same byte is payload, so it is exposed as `mb_format_byte` and not as
+  /// a register number.
   mb_format_byte : Int32
+  /// The decoded register, or `Unknown`.
+  register : CommBRegister
   /// Callsign when the MB payload is BDS 2,0 (top byte 0x20 and every
   /// slot a valid character); `None` otherwise.
   callsign : String?
 }
 
 ///|
-/// Decode DF20 or DF21's header and, when the MB payload is BDS 2,0,
-/// its callsign.
+/// Classify and decode a 56-bit Comm-B MB payload. Checked in the order the
+/// format-identified registers are defined: 1,0 (byte 0x10), 1,7 (map), 2,0
+/// (byte 0x20), 3,0 (byte 0x30).
+pub fn decode_commb_payload(mb : Int64) -> CommBRegister {
+  let top = ((mb >> 48) & 0xFFL).to_int()
+  if top == 0x10 && is_bds10(mb) {
+    DataLinkCapability(decode_bds10(mb))
+  } else if is_bds17(mb) {
+    GicbCapability(gicb_supported(mb))
+  } else if top == 0x20 {
+    let cs = callsign(mb & 0xFFFFFFFFFFFFL)
+    // Every slot must be in the callsign alphabet: a `#`-containing string
+    // is not a BDS 2,0 report. An all-space payload trims to "" and is.
+    if cs.contains("#") {
+      Unknown
+    } else {
+      AircraftIdentification(callsign=cs)
+    }
+  } else if is_bds30(mb) {
+    AcasRa(decode_acas_ra(mb))
+  } else {
+    Unknown
+  }
+}
+
+///|
+/// Decode DF20 or DF21's header and the MB payload's register.
 pub fn decode_commb(frame : Frame) -> CommBReply {
   let df = frame.df
   let ac_or_id = get_bits(frame.bytes, 19, 13)
@@ -191,17 +236,10 @@ pub fn decode_commb(frame : Frame) -> CommBReply {
   let squawk = if df == 21 { Some(squawk_from_idcode(ac_or_id)) } else { None }
   let mb = frame.payload_me()
   let mb_format_byte = ((mb >> 48) & 0xFFL).to_int()
-  let callsign = if mb_format_byte == 0x20 {
-    let cs = callsign(mb & 0xFFFFFFFFFFFFL)
-    // Every slot must be in the callsign alphabet: a space-only or
-    // `#`-containing string is not a BDS 2,0 report.
-    if cs.contains("#") || cs.length() == 0 {
-      None
-    } else {
-      Some(cs)
-    }
-  } else {
-    None
+  let register = decode_commb_payload(mb)
+  let callsign = match register {
+    AircraftIdentification(callsign~) => Some(callsign)
+    _ => None
   }
-  { df, altitude_ft, squawk, mb_format_byte, callsign, }
+  { df, altitude_ft, squawk, mb_format_byte, register, callsign, }
 }
