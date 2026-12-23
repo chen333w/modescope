@@ -218,7 +218,14 @@ test "local decode against reference corners" {
   let (la3, lo3) = cpr_airborne_local(air, -33.9, 151.2)
   assert_true((la3 - -31.7427978515625).abs() < 0.000000001)
   assert_true((lo3 - 151.00191004136028).abs() < 0.000000001)
+  // Near the date line pyModeS leaves the longitude at 185.43; the decoder
+  // folds it into [-180, 180) so the result is a valid longitude.
   let (la4, lo4) = cpr_airborne_local(air, 64.0, 179.5)
   assert_true((la4 - 64.2572021484375).abs() < 0.000000001)
-  assert_true((lo4 - 185.42682354266827).abs() < 0.000000001)
+  assert_true((lo4 - -174.57317645733173).abs() < 0.000000001)
+  // A reference just west of the date line and a frame whose zone base
+  // lands past -180 folds back the other way.
+  let (la5, lo5) = cpr_airborne_local(air, 0.0, -179.5)
+  assert_true((la5 - -1.7427978515625).abs() < 0.000000001)
+  assert_true((lo5 - 179.34063410354872).abs() < 0.000000001)
 }

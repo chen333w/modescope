@@ -241,3 +241,117 @@ test "surface local decode picks the southern zone and a far quadrant" {
   let (_, lon180) = cpr_surface_local(pos, 52.26, 179.0)
   assert_true((lon180 - 179.73047256469727).abs() < 0.000000001)
 }
+
+///|
+/// cpr_from_airborne with a non-position type code has no altitude.
+test "cpr_from_airborne without a position type code" {
+  let p = cpr_from_airborne(1L << 34, 19)
+  assert_eq(p.altitude_ft, None)
+  assert_eq(p.odd, true)
+}
+
+///|
+/// Polar pairs sit in NL = 1, so the longitude zone count falls back to
+/// one. Reference values from pyModeS airborne_position_pair and
+/// surface_position_pair.
+test "polar pairs use one longitude zone" {
+  let (lat, lon) = cpr_airborne_pair(
+    CprPosition::{ odd: false, lat: 85581, lon: 1000, altitude_ft: None, },
+    CprPosition::{ odd: true, lat: 53711, lon: 2000, altitude_ft: None, },
+    even_newer=false,
+  ).unwrap()
+  assert_true((lat - 87.924096058991).abs() < 0.000000001)
+  assert_true((lon - 5.4931640625).abs() < 0.000000001)
+  let even = CprPosition::{
+    odd: false,
+    lat: 51741,
+    lon: 18593,
+    altitude_ft: None,
+  }
+  let odd = CprPosition::{
+    odd: true,
+    lat: 54673,
+    lon: 32106,
+    altitude_ft: None,
+  }
+  let (la1, lo1) = cpr_surface_pair(
+    even,
+    odd,
+    lat_ref=89.0,
+    lon_ref=0.0,
+    even_newer=true,
+  ).unwrap()
+  assert_true((la1 - 87.59212875366211).abs() < 0.000000001)
+  assert_true((lo1 - 12.766799926757812).abs() < 0.000000001)
+  let (la2, lo2) = cpr_surface_pair(
+    even,
+    odd,
+    lat_ref=89.0,
+    lon_ref=0.0,
+    even_newer=false,
+  ).unwrap()
+  assert_true((la2 - 87.58544016692598).abs() < 0.000000001)
+  assert_true((lo2 - 22.045440673828125).abs() < 0.000000001)
+}
+
+///|
+/// A pair whose decoded latitude lands beyond the poles is rejected, as
+/// pyModeS does for the same raw fields.
+test "airborne pair rejects an impossible latitude" {
+  let even = CprPosition::{
+    odd: false,
+    lat: 124405,
+    lon: 91694,
+    altitude_ft: None,
+  }
+  let odd = CprPosition::{
+    odd: true,
+    lat: 70515,
+    lon: 37381,
+    altitude_ft: None,
+  }
+  assert_true(cpr_airborne_pair(even, odd, even_newer=true) is None)
+}
+
+///|
+/// Surface pair picks a longitude quadrant away from the base value,
+/// matching pyModeS surface_position_pair for the same fields.
+test "surface pair chooses a far longitude quadrant" {
+  let even = CprPosition::{
+    odd: false,
+    lat: 115609,
+    lon: 116941,
+    altitude_ft: None,
+  }
+  let odd = CprPosition::{
+    odd: true,
+    lat: 39199,
+    lon: 110269,
+    altitude_ft: None,
+  }
+  let (lat, lon) = cpr_surface_pair(
+    even,
+    odd,
+    lat_ref=-52.0,
+    lon_ref=-60.0,
+    even_newer=true,
+  ).unwrap()
+  assert_true((lat - -37.67695999145508).abs() < 0.000000001)
+  assert_true((lon - -84.46176569512551).abs() < 0.000000001)
+}
+
+///|
+/// Surface local decode also folds a longitude that lands below -180 back
+/// into [-180, 180). With a reference on the antimeridian the raw zone
+/// base is -180.164; the folded answer is 179.835.
+test "surface local decode folds longitude past -180" {
+  let pos = CprPosition::{
+    odd: false,
+    lat: 115609,
+    lon: 116941,
+    altitude_ft: None,
+  }
+  let (lat, lon) = cpr_surface_local(pos, 0.0, -180.0)
+  assert_true((lat - -0.17695999145507812).abs() < 0.000000001)
+  assert_true((lon - 179.83554258184918).abs() < 0.000000001)
+}

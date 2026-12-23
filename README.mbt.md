@@ -45,8 +45,9 @@ $ moon add chen333w/modescope
   GNSS-minus-barometric difference).
 - **CPR**: the NL longitude-zone function from the closed-form expression, the
   airborne and surface even/odd pair decoders, and local decoding against a
-  reference position. A feed file resolves positions from frame pairs
-  automatically.
+  reference position. Both forms fold the longitude into [-180, 180), so a fix
+  near the date line reads -174.57 rather than 185.43. A feed file resolves
+  positions from frame pairs automatically.
 - **Non-ADS-B formats**: DF0/16 ACAS replies (vertical status, cross-link,
   sensitivity, reply information, altitude, MV as raw hex), DF4/5 short
   surveillance replies (flight status, downlink request, utility message),
@@ -133,6 +134,9 @@ either decoder.
   against the last frame of the opposite parity it saw.
 - Surface pair resolution needs a reference position for the longitude
   quadrant; `--file` uses `--ref`, or (0, 0) when none is given.
+- Local decode folds the longitude into [-180, 180), where pyModeS returns the
+  unwrapped value (185.43 for a frame near the date line). The pair decoders
+  agree with pyModeS, which folds there too.
 
 ## Reference
 

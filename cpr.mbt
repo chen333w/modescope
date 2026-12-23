@@ -115,7 +115,9 @@ pub fn cpr_airborne_pair(
 
 ///|
 /// Resolve an airborne position frame against a nearby reference within
-/// 180 NM, DO-260B §A.1.7.5.
+/// 180 NM, DO-260B §A.1.7.5. The longitude is folded into [-180, 180) the
+/// same way the pair decoders do, so a decode near the date line comes back
+/// as a valid longitude (-174.57) rather than 185.43.
 pub fn cpr_airborne_local(
   pos : CprPosition,
   lat_ref : Double,
@@ -133,7 +135,7 @@ pub fn cpr_airborne_local(
   let d_lon = 360.0 / ni
   let m = @math.floor(0.5 + lon_ref / d_lon - cpr_lon).to_int()
   let lon = d_lon * (m.to_double() + cpr_lon)
-  (lat, lon)
+  (lat, wrap_lon(lon))
 }
 
 ///|
@@ -265,14 +267,22 @@ pub fn cpr_surface_pair(
       best_d = dd
     }
   }
-  if lat > 90.0 || lat < -90.0 {
-    return None
-  }
+  // The latitude above is built from a modulo-60 / modulo-59 zone index, so
+  // it lies in [0, 90) (north zone) or [-90, 0) (south zone) by construction.
+  // Unlike the airborne path, where a zone can overshoot and needs a range
+  // check, there is no out-of-range latitude to reject here.
   Some((lat, best))
 }
 
 ///|
 /// Resolve one surface frame against a reference within 45 NM.
+///
+/// The reference picks the latitude directly: `j` is chosen so the solution
+/// is the nearest 90-degree zone, which is the north zone or the one 90
+/// degrees south of it. Longitude then follows the same local formula with
+/// a 90-degree span; the result is wrapped into [-180, 180). Without a
+/// reference the four quadrants would be indistinguishable, which is why
+/// this function requires one.
 pub fn cpr_surface_local(
   pos : CprPosition,
   lat_ref : Double,
@@ -284,29 +294,11 @@ pub fn cpr_surface_local(
   let f = if pos.odd { 1.0 } else { 0.0 }
   let d_lat = 90.0 / (60.0 - f)
   let j = @math.floor(0.5 + lat_ref / d_lat - cpr_lat).to_int()
-  // Two 90-degree latitude zones: the northern solution and the one 90
-  // degrees south of it.
-  let lat_n = d_lat * (j.to_double() + cpr_lat)
-  let lat_s = lat_n - 90.0
-  let lat = if (lat_ref - lat_n).abs() <= (lat_ref - lat_s).abs() {
-    lat_n
-  } else {
-    lat_s
-  }
+  let lat = d_lat * (j.to_double() + cpr_lat)
   let nl = cpr_nl(lat)
   let ni = if nl.to_double() - f > 0.0 { nl.to_double() - f } else { 1.0 }
   let d_lon = 90.0 / ni
   let m = @math.floor(0.5 + lon_ref / d_lon - cpr_lon).to_int()
-  let lon_base = d_lon * (m.to_double() + cpr_lon)
-  let mut best = wrap_lon(lon_base)
-  let mut best_d = lon_diff(best, lon_ref)
-  for q = 1; q < 4; q = q + 1 {
-    let c = wrap_lon(lon_base + 90.0 * q.to_double())
-    let dd = lon_diff(c, lon_ref)
-    if dd < best_d {
-      best = c
-      best_d = dd
-    }
-  }
-  (lat, best)
+  let lon = d_lon * (m.to_double() + cpr_lon)
+  (lat, wrap_lon(lon))
 }

@@ -495,3 +495,15 @@ test "human output for unknown fields and unknown DF" {
   let df2_human = decode_one("10000000000000", false, None, "")
   assert_true(df2_human.contains("no decoder for this DF"))
 }
+
+///|
+/// DF4 with an unknown altitude code still has a JSON row, with no
+/// altitude or squawk key.
+test "JSON for DF4 with unknown altitude" {
+  let line = decode_one("20000000C82689", true, None, "4840D6")
+  assert_true(line.contains("\"df\":4"))
+  assert_true(line.contains("\"crc_valid\":true"))
+  assert_true(line.contains("\"flight_status\":0"))
+  assert_true(!line.contains("\"altitude\""))
+  assert_true(!line.contains("\"squawk\""))
+}
