@@ -30,7 +30,19 @@ pub fn crc24_bits(Bytes, Int32) -> Int32
 
 pub fn crc_ok(Bytes) -> Bool
 
+pub fn decode_adsb(Frame) -> Adsb
+
+pub fn decode_airborne_position(Int64, Int32) -> AirbornePosition
+
+pub fn decode_identification(Int64, Int32) -> Identification
+
+pub fn decode_surface_position(Int64, Int32) -> SurfacePosition
+
+pub fn decode_velocity(Int64) -> AirborneVelocity
+
 pub fn hex24(Int32) -> String
+
+pub fn nuc_p_of(Int32) -> Int32
 
 pub fn parity_of(Bytes, Int32) -> Int32
 
@@ -43,6 +55,36 @@ pub suberror FrameError {
 pub fn FrameError::to_string(Self) -> String
 
 // Types and methods
+pub(all) enum Adsb {
+  Identification(Identification)
+  AirbornePosition(AirbornePosition)
+  SurfacePosition(SurfacePosition)
+  AirborneVelocity(AirborneVelocity)
+  Reserved(typecode~ : Int32)
+}
+
+pub(all) struct AirbornePosition {
+  typecode : Int32
+  altitude_ft : Int32?
+  cpr : CprPosition
+  surveillance_status : Int32
+  nic_b : Int32
+  nuc_p : Int32
+}
+
+pub(all) struct AirborneVelocity {
+  subtype : Int32
+  nac_v : Int32
+  groundspeed_kt : Double?
+  track_deg : Double?
+  airspeed_kt : Int32?
+  airspeed_type : String?
+  heading_deg : Double?
+  vertical_rate_source : String
+  vertical_rate_fpm : Int32?
+  geo_minus_baro_ft : Int32?
+}
+
 pub struct CprPosition {
   odd : Bool
   lat : Int32
@@ -60,6 +102,21 @@ pub(all) struct Frame {
 pub fn Frame::parse(String) -> Self raise FrameError
 pub fn Frame::payload_me(Self) -> Int64
 pub fn Frame::typecode(Self) -> Int32
+
+pub(all) struct Identification {
+  typecode : Int32
+  category : Int32
+  callsign : String
+}
+
+pub(all) struct SurfacePosition {
+  typecode : Int32
+  movement : Int32
+  groundspeed_kt : Double?
+  track_valid : Bool
+  track_deg : Double?
+  cpr : CprPosition
+}
 
 // Type aliases
 
