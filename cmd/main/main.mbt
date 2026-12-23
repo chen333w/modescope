@@ -371,24 +371,24 @@ fn human(
         "ident callsign=\{id.callsign} category=\{id.category}"
       @lib.AirbornePosition(p) => {
         let alt = match p.altitude_ft {
-          Some(a) => "\{a} ft"
+          Some(a) => "alt=\{a} ft"
           None => "alt unknown"
         }
-        "airborne alt=\{alt} cpr(\{p.cpr.lat},\{p.cpr.lon}) odd=\{p.cpr.odd}"
+        "airborne \{alt} cpr(\{p.cpr.lat},\{p.cpr.lon}) odd=\{p.cpr.odd}"
       }
       @lib.SurfacePosition(s) => {
         let gs = match s.groundspeed_kt {
-          Some(v) => "\{fmt_double(v)} kt"
-          None => "speed unknown"
+          Some(v) => "gs=\{fmt_double(v)} kt"
+          None => "gs unknown"
         }
-        "surface mov=\{s.movement} gs=\{gs} cpr(\{s.cpr.lat},\{s.cpr.lon}) odd=\{s.cpr.odd}"
+        "surface mov=\{s.movement} \{gs} cpr(\{s.cpr.lat},\{s.cpr.lon}) odd=\{s.cpr.odd}"
       }
       @lib.AirborneVelocity(v) => {
         let vr = match v.vertical_rate_fpm {
-          Some(r) => "\{r} fpm"
+          Some(r) => "vr=\{r} fpm"
           None => "vr unknown"
         }
-        "velocity sub=\{v.subtype} vr=\{vr}"
+        "velocity sub=\{v.subtype} \{vr}"
       }
       @lib.Reserved(typecode~) => "typecode=\{typecode}"
     }
@@ -426,18 +426,17 @@ fn usage() -> Unit {
 }
 
 ///|
-/// Read a feed file, one frame per line, and decode each frame. Airborne
-/// and surface CPR pairs are resolved when both halves of a pair have been
-/// seen for the same aircraft.
-fn run_file(
-  path : String,
+/// Decode a feed text (one hex frame per line, `#` comments and blank lines
+/// skipped) into one output line per decoded frame. Split out from the file
+/// reader so the feed handling - framing, pair state, the JSON/human choice -
+/// can be tested without touching the filesystem.
+fn decode_feed(
+  text : String,
   json : Bool,
   pos_ref : (Double, Double)?,
   icao : String,
-) -> Unit raise Failure {
-  let text = @fs.read_file_to_string(path) catch {
-    _ => raise Failure("cannot read \{path}")
-  }
+) -> Array[String] {
+  let out : Array[String] = []
   let pairs : Array[(String, PairState)] = []
   for line in text.split("\n") {
     let raw = line.to_owned()
@@ -470,8 +469,8 @@ fn run_file(
     let mut latlon : (Double, Double)? = None
     match payload {
       @lib.AirbornePosition(p) => {
-        let icao = frame.icao.unwrap_or("")
-        let state = pair_state(pairs, icao)
+        let key = frame.icao.unwrap_or("")
+        let state = pair_state(pairs, key)
         if p.cpr.odd {
           state.odd = Some(p.cpr)
         } else {
@@ -484,8 +483,8 @@ fn run_file(
         }
       }
       @lib.SurfacePosition(s) => {
-        let icao = frame.icao.unwrap_or("")
-        let state = pair_state(pairs, icao)
+        let key = frame.icao.unwrap_or("")
+        let state = pair_state(pairs, key)
         if s.cpr.odd {
           state.odd = Some(s.cpr)
         } else {
@@ -510,11 +509,30 @@ fn run_file(
       }
       _ => ()
     }
-    if json {
-      println(frame_json(frame, payload, latlon))
-    } else {
-      println(human(frame, payload, latlon))
-    }
+    out.push(
+      if json {
+        frame_json(frame, payload, latlon)
+      } else {
+        human(frame, payload, latlon)
+      },
+    )
+  }
+  out
+}
+
+///|
+/// Read a feed file and print each decoded frame.
+fn run_file(
+  path : String,
+  json : Bool,
+  pos_ref : (Double, Double)?,
+  icao : String,
+) -> Unit raise Failure {
+  let text = @fs.read_file_to_string(path) catch {
+    _ => raise Failure("cannot read \{path}")
+  }
+  for line in decode_feed(text, json, pos_ref, icao) {
+    println(line)
   }
 }
 

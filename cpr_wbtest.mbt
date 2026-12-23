@@ -168,3 +168,76 @@ test "surface payload fields" {
   assert_eq(mov, 42)
   assert_eq(surface_movement_kt(mov), Some(18.0))
 }
+
+///|
+/// NL is 1 above 87 degrees; the local decoder must not divide by zero
+/// when NL - f is 0.
+test "polar latitude keeps one longitude zone" {
+  assert_eq(cpr_nl(88.0), 1)
+  assert_eq(cpr_nl(-87.5), 1)
+  let pos = CprPosition::{
+    odd: true,
+    lat: 93000,
+    lon: 51372,
+    altitude_ft: None,
+  }
+  let (_, lon) = cpr_airborne_local(pos, 88.0, 0.0)
+  assert_true(lon >= -180.0 && lon <= 180.0)
+}
+
+///|
+/// The surface pair can land in the southern 90-degree latitude zone when
+/// the reference is southern: pyModeS gives -37.67695999145508,
+/// 5.538234304874493 for this pair with lat_ref -52, lon_ref -4.
+test "surface pair chooses the southern latitude zone" {
+  let even = CprPosition::{
+    odd: false,
+    lat: 115609,
+    lon: 116941,
+    altitude_ft: None,
+  }
+  let odd = CprPosition::{
+    odd: true,
+    lat: 39199,
+    lon: 110269,
+    altitude_ft: None,
+  }
+  let (lat, lon) = cpr_surface_pair(
+    even,
+    odd,
+    lat_ref=-52.0,
+    lon_ref=-4.0,
+    even_newer=true,
+  ).unwrap()
+  assert_true((lat - -37.67695999145508).abs() < 0.000000001)
+  assert_true((lon - 5.538234304874493).abs() < 0.000000001)
+  let (lat2, lon2) = cpr_surface_pair(
+    even,
+    odd,
+    lat_ref=-52.0,
+    lon_ref=-4.0,
+    even_newer=false,
+  ).unwrap()
+  assert_true((lat2 - -37.679392927784036).abs() < 0.000000001)
+  assert_true((lon2 - 5.55903725002122).abs() < 0.000000001)
+}
+
+///|
+/// Surface local decode in the southern hemisphere, and with a longitude
+/// quadrant other than the first: pyModeS returns -52.67695999145508,
+/// -2.7695274353027344 for the same frame against lat_ref -52, lon_ref -4.
+test "surface local decode picks the southern zone and a far quadrant" {
+  let pos = CprPosition::{
+    odd: false,
+    lat: 115609,
+    lon: 116941,
+    altitude_ft: None,
+  }
+  let (lat, lon) = cpr_surface_local(pos, -52.0, -4.0)
+  assert_true((lat - -52.67695999145508).abs() < 0.000000001)
+  assert_true((lon - -2.7695274353027344).abs() < 0.000000001)
+  // Reference near the date line: the quadrant 180 degrees from the frame
+  // base is the closest one.
+  let (_, lon180) = cpr_surface_local(pos, 52.26, 179.0)
+  assert_true((lon180 - 179.73047256469727).abs() < 0.000000001)
+}

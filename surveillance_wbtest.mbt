@@ -109,3 +109,100 @@ test "DF16 ACAS reply carries MV" {
   assert_eq(r.altitude_ft, Some(22000))
   assert_eq(r.mv_hex, Some("123456789ABCDE"))
 }
+
+///|
+/// Reserved flight-status codes 6 and 7 have no text; pyModeS reports
+/// them as "Reserved".
+test "reserved flight status codes" {
+  assert_eq(flight_status_text(6), None)
+  assert_eq(flight_status_text(7), None)
+  assert_eq(flight_status_text(1), Some("No alert, no SPI, on ground"))
+  let f = Frame::parse("2E000808E02B9E")
+  assert_eq(f.df, 5)
+  let r = decode_surveillance(f)
+  assert_eq(r.flight_status, 6)
+  assert_eq(r.flight_status_text, None)
+  assert_eq(r.squawk, Some("1200"))
+}
+
+///|
+/// Capability text for every CA value: CA 1-3 have no text, CA 0 and 4-7
+/// do.
+test "capability text for all CA values" {
+  assert_eq(capability_text(0), Some("Level 1"))
+  assert_eq(capability_text(1), None)
+  assert_eq(capability_text(2), None)
+  assert_eq(capability_text(3), None)
+  assert_eq(capability_text(4), Some("Level 2+, on-ground"))
+  assert_eq(capability_text(5), Some("Level 2+, airborne"))
+  assert_eq(capability_text(6), Some("Level 2+, airborne or on-ground"))
+  assert_eq(
+    capability_text(7),
+    Some("DR != 0 or FS in (2,3,4,5), airborne or on-ground"),
+  )
+  let f = Frame::parse("584840D67C7C10")
+  assert_eq(decode_allcall(f).capability, 0)
+  assert_eq(decode_allcall(f).capability_text, Some("Level 1"))
+  let f7 = Frame::parse("5F4840D6AF8EA9")
+  assert_eq(decode_allcall(f7).capability, 7)
+  assert_eq(
+    decode_allcall(f7).capability_text,
+    Some("DR != 0 or FS in (2,3,4,5), airborne or on-ground"),
+  )
+}
+
+///|
+/// A DF21 whose MB top byte is 0x20 but whose callsign slots contain an
+/// invalid (zero) code is not BDS 2,0: pyModeS reports no callsign for it.
+test "BDS 2,0 with an invalid callsign slot yields no callsign" {
+  let f = Frame::parse("AE00080820040041301041A93D4F")
+  let r = decode_commb(f)
+  assert_eq(r.mb_format_byte, 0x20)
+  assert_eq(r.callsign, None)
+  let ok = decode_commb(Frame::parse("AE000808202CC371C32CE05876F8"))
+  assert_eq(ok.squawk, Some("1200"))
+  assert_eq(ok.callsign, Some("KLM1023"))
+}
+
+///|
+/// ACAS replies with an unknown altitude code report no altitude; DF0's
+/// vertical status bit can be set for on-ground.
+test "ACAS reply without altitude" {
+  let f = Frame::parse("04000000E7B59A")
+  let r = decode_acas(f)
+  assert_eq(r.on_ground, true)
+  assert_eq(r.altitude_ft, None)
+  let f16 = Frame::parse("800000000000000000000071753C")
+  let r16 = decode_acas(f16)
+  assert_eq(r16.df, 16)
+  assert_eq(r16.altitude_ft, None)
+  assert_eq(r16.mv_hex, Some("00000000000000"))
+}
+
+///|
+/// Flight status text for codes 2-5: alert and SPI combinations.
+test "flight status text for alert and SPI codes" {
+  assert_eq(flight_status_text(2), Some("Alert, no SPI, airborne"))
+  assert_eq(flight_status_text(3), Some("Alert, no SPI, on ground"))
+  assert_eq(flight_status_text(4), Some("Alert, SPI, airborne or on ground"))
+  assert_eq(flight_status_text(5), Some("No alert, SPI, airborne or on ground"))
+}
+
+///|
+/// DF5 with an unknown identity code (all zero) still reports the squawk
+/// field as "0000"; DF4 with an unknown altitude code reports no altitude
+/// but still reports flight status. Synthetic frames with valid address
+/// parity.
+test "surveillance reply with unknown fields" {
+  let f = Frame::parse("29000000000000")
+  assert_eq(f.df, 5)
+  let r = decode_surveillance(f)
+  assert_eq(r.flight_status, 1)
+  assert_eq(r.flight_status_text, Some("No alert, no SPI, on ground"))
+  assert_eq(r.squawk, Some("0000"))
+  let f4 = Frame::parse("20000000C82689")
+  let r4 = decode_surveillance(f4)
+  assert_eq(r4.df, 4)
+  assert_eq(r4.altitude_ft, None)
+  assert_eq(r4.squawk, None)
+}
