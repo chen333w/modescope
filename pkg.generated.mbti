@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "chen333w/modescope"
+
+// Values
+pub fn altitude_code_to_ft(Int32) -> Int32?
+
+pub fn altitude_es_to_ft(Int32) -> Int32?
+
+pub fn callsign(Int64) -> String
+
+pub fn callsign_raw(Int64) -> String
+
+pub fn crc24(Bytes) -> Int32
+
+pub fn crc24_bits(Bytes, Int32) -> Int32
+
+pub fn crc_ok(Bytes) -> Bool
+
+pub fn hex24(Int32) -> String
+
+pub fn parity_of(Bytes, Int32) -> Int32
+
+// Errors
+pub suberror FrameError {
+  BadHex(hex~ : String)
+}
+pub fn FrameError::to_string(Self) -> String
+
+// Types and methods
+pub(all) struct Frame {
+  df : Int32
+  icao : String?
+  crc_valid : Bool
+  crc : Int32
+  bytes : Bytes
+}
+pub fn Frame::parse(String) -> Self raise FrameError
+
+// Type aliases
+
+// Traits
