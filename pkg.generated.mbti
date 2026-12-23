@@ -10,6 +10,8 @@ pub fn callsign(Int64) -> String
 
 pub fn callsign_raw(Int64) -> String
 
+pub fn capability_text(Int32) -> String?
+
 pub fn cpr_airborne_local(CprPosition, Double, Double) -> (Double, Double)
 
 pub fn cpr_airborne_pair(CprPosition, CprPosition, even_newer~ : Bool) -> (Double, Double)?
@@ -30,21 +32,33 @@ pub fn crc24_bits(Bytes, Int32) -> Int32
 
 pub fn crc_ok(Bytes) -> Bool
 
+pub fn decode_acas(Frame) -> AcasReply
+
 pub fn decode_adsb(Frame) -> Adsb
 
 pub fn decode_airborne_position(Int64, Int32) -> AirbornePosition
+
+pub fn decode_allcall(Frame) -> AllCallReply
+
+pub fn decode_commb(Frame) -> CommBReply
 
 pub fn decode_identification(Int64, Int32) -> Identification
 
 pub fn decode_surface_position(Int64, Int32) -> SurfacePosition
 
+pub fn decode_surveillance(Frame) -> SurveillanceReply
+
 pub fn decode_velocity(Int64) -> AirborneVelocity
+
+pub fn flight_status_text(Int32) -> String?
 
 pub fn hex24(Int32) -> String
 
 pub fn nuc_p_of(Int32) -> Int32
 
 pub fn parity_of(Bytes, Int32) -> Int32
+
+pub fn squawk_from_idcode(Int32) -> String
 
 pub fn surface_movement_kt(Int32) -> Double?
 
@@ -55,6 +69,16 @@ pub suberror FrameError {
 pub fn FrameError::to_string(Self) -> String
 
 // Types and methods
+pub(all) struct AcasReply {
+  df : Int32
+  on_ground : Bool
+  cross_link_capability : Int32
+  sensitivity_level : Int32
+  reply_information : Int32
+  altitude_ft : Int32?
+  mv_hex : String?
+}
+
 pub(all) enum Adsb {
   Identification(Identification)
   AirbornePosition(AirbornePosition)
@@ -83,6 +107,19 @@ pub(all) struct AirborneVelocity {
   vertical_rate_source : String
   vertical_rate_fpm : Int32?
   geo_minus_baro_ft : Int32?
+}
+
+pub(all) struct AllCallReply {
+  capability : Int32
+  capability_text : String?
+}
+
+pub(all) struct CommBReply {
+  df : Int32
+  altitude_ft : Int32?
+  squawk : String?
+  bds : Int32
+  callsign : String?
 }
 
 pub struct CprPosition {
@@ -116,6 +153,16 @@ pub(all) struct SurfacePosition {
   track_valid : Bool
   track_deg : Double?
   cpr : CprPosition
+}
+
+pub(all) struct SurveillanceReply {
+  df : Int32
+  flight_status : Int32
+  flight_status_text : String?
+  downlink_request : Int32
+  utility_message : Int32
+  altitude_ft : Int32?
+  squawk : String?
 }
 
 // Type aliases
