@@ -82,3 +82,30 @@ test "DF20 Comm-B altitude reply" {
   assert_eq(r.squawk, None)
   assert_eq(r.callsign, None)
 }
+
+///|
+/// DF0 ACAS reply: airborne, CC 1, SL 4, RI 2, 22000 ft, no MV field.
+test "DF0 ACAS reply" {
+  let f = Frame::parse("02810e38ad7a98")
+  assert_eq(f.df, 0)
+  let r = decode_acas(f)
+  assert_eq(r.on_ground, false)
+  assert_eq(r.cross_link_capability, 1)
+  assert_eq(r.sensitivity_level, 4)
+  assert_eq(r.reply_information, 2)
+  assert_eq(r.altitude_ft, Some(22000))
+  assert_eq(r.mv_hex, None)
+}
+
+///|
+/// DF16 ACAS reply: same header as DF0 plus the 56-bit MV field.
+test "DF16 ACAS reply carries MV" {
+  let f = Frame::parse("82810e38123456789abcdefaef38")
+  assert_eq(f.df, 16)
+  let r = decode_acas(f)
+  assert_eq(r.on_ground, false)
+  assert_eq(r.sensitivity_level, 4)
+  assert_eq(r.reply_information, 2)
+  assert_eq(r.altitude_ft, Some(22000))
+  assert_eq(r.mv_hex, Some("123456789ABCDE"))
+}
