@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: Show toolchain versions
+        run: |
+          moon version --all
+
+      - name: Update dependencies
+        run: moon update
+
+      - name: Check formatting
+        run: moon fmt --check
+
+      - name: Check
+        run: moon check --deny-warn
+
+      - name: Test (native)
+        run: moon test --target native
+
+      - name: Test (wasm-gc)
+        run: moon test --target wasm-gc
+
+      - name: Test (js)
+        run: moon test --target js
+
+      - name: Build CLI
+        run: moon build cmd/main
+
+      - name: Decode the published test frames
+        run: |
+          moon run cmd/main -- 8D4840D6202CC371C32CE0576098
+          moon run cmd/main -- 8D40621D58C382D690C8AC2863A7
+
+  crosscheck:
+    name: cross-check against pyModeS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+
+      - name: Update dependencies
+        run: moon update
+
+      - name: Install pyModeS into a throwaway environment
+        run: |
+          python3 -m venv /tmp/pmd-venv
+          /tmp/pmd-venv/bin/pip install -q pyModeS
+
+      - name: Compare every corpus frame field by field
+        run: /tmp/pmd-venv/bin/python scripts/crosscheck.py
