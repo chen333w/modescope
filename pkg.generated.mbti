@@ -10,6 +10,20 @@ pub fn callsign(Int64) -> String
 
 pub fn callsign_raw(Int64) -> String
 
+pub fn cpr_airborne_local(CprPosition, Double, Double) -> (Double, Double)
+
+pub fn cpr_airborne_pair(CprPosition, CprPosition, even_newer~ : Bool) -> (Double, Double)?
+
+pub fn cpr_from_airborne(Int64, Int32) -> CprPosition
+
+pub fn cpr_from_surface(Int64) -> CprPosition
+
+pub fn cpr_nl(Double) -> Int32
+
+pub fn cpr_surface_local(CprPosition, Double, Double) -> (Double, Double)
+
+pub fn cpr_surface_pair(CprPosition, CprPosition, lat_ref~ : Double, lon_ref~ : Double, even_newer~ : Bool) -> (Double, Double)?
+
 pub fn crc24(Bytes) -> Int32
 
 pub fn crc24_bits(Bytes, Int32) -> Int32
@@ -20,6 +34,8 @@ pub fn hex24(Int32) -> String
 
 pub fn parity_of(Bytes, Int32) -> Int32
 
+pub fn surface_movement_kt(Int32) -> Double?
+
 // Errors
 pub suberror FrameError {
   BadHex(hex~ : String)
@@ -27,6 +43,13 @@ pub suberror FrameError {
 pub fn FrameError::to_string(Self) -> String
 
 // Types and methods
+pub struct CprPosition {
+  odd : Bool
+  lat : Int32
+  lon : Int32
+  altitude_ft : Int32?
+}
+
 pub(all) struct Frame {
   df : Int32
   icao : String?
@@ -35,6 +58,8 @@ pub(all) struct Frame {
   bytes : Bytes
 }
 pub fn Frame::parse(String) -> Self raise FrameError
+pub fn Frame::payload_me(Self) -> Int64
+pub fn Frame::typecode(Self) -> Int32
 
 // Type aliases
 

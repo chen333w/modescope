@@ -48,3 +48,16 @@ fn get_bits(bytes : Bytes, off : Int32, bits : Int32) -> Int32 {
   }
   v
 }
+
+///|
+/// Read a field as `Int64`, for fields whose raw value can exceed the
+/// 32-bit `Int` range on wasm backends.
+fn get_bits64(bytes : Bytes, off : Int32, bits : Int32) -> Int64 {
+  let mut v = 0L
+  for i = 0; i < bits; i = i + 1 {
+    let p = off + i
+    let bit = (bytes[p / 8].to_int() >> (7 - p % 8)) & 1
+    v = (v << 1) | bit.to_int64()
+  }
+  v
+}

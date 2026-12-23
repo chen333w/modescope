@@ -110,3 +110,16 @@ fn trim_ascii_space(s : StringView) -> String {
   }
   buf.to_string()
 }
+
+///|
+/// The 56-bit ME payload of a long frame (bits 32..87), as a signed 64-bit
+/// integer with the top 8 bits clear.
+pub fn Frame::payload_me(self : Frame) -> Int64 {
+  get_bits64(self.bytes, 32, 56)
+}
+
+///|
+/// The ADS-B / Comm-B type code, the top 5 bits of the payload.
+pub fn Frame::typecode(self : Frame) -> Int32 {
+  get_bits(self.bytes, 32, 5)
+}
