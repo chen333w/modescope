@@ -402,11 +402,15 @@ test "decode_feed pairs surface frames and renders human lines" {
   let feed = "8D4841753AAB238733C8CD1851C9\n8D4841753AAB25323FAEBD95FD7E\n"
   let out = decode_feed(feed, true, Some((52.26, 4.0)), "")
   assert_eq(out.length(), 2)
-  assert_true(!out[0].contains("latitude"))
+  // The first frame is alone in the feed, so with a reference it resolves
+  // as a single-frame local decode; the second resolves from the pair.
+  assert_true(out[0].contains("\"latitude\":52.32304000854492"))
   assert_true(out[1].contains("\"latitude\":52.320607072215964"))
   assert_true(out[1].contains("\"longitude\":4.734734671456474"))
   let out_default = decode_feed(feed, true, None, "")
   assert_eq(out_default.length(), 2)
+  // Without a reference the lone first frame stays unresolved.
+  assert_true(!out_default[0].contains("latitude"))
   assert_true(out_default[1].contains("\"latitude\":"))
   let human_out = decode_feed("8D4840D6202CC371C32CE0576098\n", false, None, "")
   assert_eq(human_out.length(), 1)
@@ -419,15 +423,32 @@ test "decode_feed pairs surface frames and renders human lines" {
 }
 
 ///|
-/// A pair with a single frame only leaves the position unresolved; the
-/// same for a lone surface frame.
-test "decode_feed single position frame stays unresolved" {
+/// A lone position frame is unresolved without a reference, and resolves
+/// against one the same way a single direct frame with --ref does. This is
+/// the feed-mode counterpart of `decode_one`'s --ref behaviour.
+test "decode_feed single position frame honours --ref" {
   let out = decode_feed("8D40621D58C382D690C8AC2863A7\n", true, None, "")
   assert_eq(out.length(), 1)
   assert_true(!out[0].contains("latitude"))
+  let air_ref = decode_feed(
+    "8D40621D58C382D690C8AC2863A7\n",
+    true,
+    Some((52.0, 4.0)),
+    "",
+  )
+  assert_true(air_ref[0].contains("\"latitude\":52.2572021484375"))
+  assert_true(air_ref[0].contains("\"longitude\":3.91937255859375"))
   let surf = decode_feed("8D4841753AAB238733C8CD1851C9\n", true, None, "")
   assert_eq(surf.length(), 1)
   assert_true(!surf[0].contains("latitude"))
+  let surf_ref = decode_feed(
+    "8D4841753AAB238733C8CD1851C9\n",
+    true,
+    Some((52.26, 4.0)),
+    "",
+  )
+  assert_true(surf_ref[0].contains("\"latitude\":52.32304000854492"))
+  assert_true(surf_ref[0].contains("\"longitude\":4.730472564697266"))
 }
 
 ///|
@@ -748,5 +769,21 @@ test "run_cli passes --ref and --icao through" {
   assert_true(r.lines[0].contains("pos=(52.2572021484375,3.91937255859375)"))
   assert_true(
     r.lines[1].contains("DF4 crc=true crc24=4840D6 surveillance alt=38000 ft"),
+  )
+}
+
+///|
+/// Comm-B frames report the real flight-status field of the header: the
+/// DF20 sample with FS=6 must not be reported as 0. pyModeS does not emit
+/// flight_status for DF20/21, so this is checked against the frame bits.
+test "JSON for Comm-B reports the real flight status" {
+  let line = decode_one("A6FAA2A000161DB2C80030A40000", true, None, "780493")
+  assert_true(line.contains("\"df\":20"))
+  assert_true(line.contains("\"flight_status\":6"))
+  assert_true(line.contains("\"flight_status_text\":null"))
+  let df21 = decode_one("A8000808202CC371C32CE076A5E1", true, None, "4840D6")
+  assert_true(df21.contains("\"flight_status\":0"))
+  assert_true(
+    df21.contains("\"flight_status_text\":\"No alert, no SPI, airborne\""),
   )
 }

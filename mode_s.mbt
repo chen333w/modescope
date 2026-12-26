@@ -103,11 +103,8 @@ pub fn Frame::parse_with_icao(
       (b[0].to_int() << 16) | (b[1].to_int() << 8) | b[2].to_int()
     _ => raise BadHex(hex=icao_hint)
   }
-  if f.df == 11 {
+  if f.df == 11 || f.df == 17 || f.df == 18 {
     return f
-  }
-  if f.df == 17 || f.df == 18 {
-    return { ..f, icao: Some(hint), }
   }
   let valid = f.crc == hint_val
   { ..f, icao: Some(hint), crc_valid: valid, crc_valid_known: true, }

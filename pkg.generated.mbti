@@ -178,6 +178,7 @@ pub(all) enum CommBRegister {
 
 pub(all) struct CommBReply {
   df : Int32
+  flight_status : Int32
   altitude_ft : Int32?
   squawk : String?
   mb_format_byte : Int32

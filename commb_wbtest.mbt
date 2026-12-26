@@ -10,6 +10,7 @@ test "Comm-B BDS 1,0 data link capability" {
   let f = Frame::parse("A000019910010080F500004315B2")
   let r = decode_commb(f)
   assert_eq(r.df, 20)
+  assert_eq(r.flight_status, 0)
   assert_eq(r.altitude_ft, Some(1625))
   assert_eq(r.mb_format_byte, 0x10)
   assert_eq(r.callsign, None)
@@ -200,6 +201,17 @@ test "DF20 Comm-B with BDS 2,0 callsign" {
   assert_eq(r.altitude_ft, Some(22000))
   assert_eq(r.squawk, None)
   assert_eq(r.callsign, Some("BAW123"))
+}
+
+///|
+/// The FS field of a Comm-B header is exposed, not hard-coded: the FS=6
+/// frame from pyModeS's sample data reports 6.
+test "Comm-B flight status field" {
+  let r = decode_commb(Frame::parse("A6FAA2A000161DB2C80030A40000"))
+  assert_eq(r.df, 20)
+  assert_eq(r.flight_status, 6)
+  assert_eq(r.mb_format_byte, 0)
+  assert_true(r.register is Unknown)
 }
 
 ///|

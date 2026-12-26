@@ -99,8 +99,11 @@ test "parse_with_icao validates address parity formats" {
   let df11 = Frame::parse_with_icao("5d4840d6f8740f", "4840D6")
   assert_eq(df11.crc_valid_known, false)
   assert_eq(df11.crc_valid, false)
+  // DF17/18 carry their own address and self-checking parity: a hint does
+  // not override the address in the frame (pyModeS also keeps 4840D6 when
+  // given a different hint).
   let df17 = Frame::parse_with_icao("8D4840D6202CC371C32CE0576098", "abcdef")
-  assert_eq(df17.icao, Some("ABCDEF"))
+  assert_eq(df17.icao, Some("4840D6"))
   assert_eq(df17.crc_valid, true)
   let bad = parse_hint_error("2000183859c38d", "4840D")
   assert_true(bad.contains("4840D"))

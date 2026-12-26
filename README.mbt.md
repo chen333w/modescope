@@ -78,8 +78,10 @@ and strips the `*...;` framing that `dump1090 --raw` writes. When both halves
 of an airborne or surface CPR pair have been seen for the same ICAO address,
 the resolved latitude and longitude are reported on the second frame.
 `--ref lat,lon` resolves a single position frame against a known reference
-(within 180 NM airborne, 45 NM surface). `--icao 4840D6` supplies the address
-for the parity-dependent formats.
+(within 180 NM airborne, 45 NM surface): directly for a frame argument, and
+for a frame in a feed when its pair is not complete yet. `--icao 4840D6`
+supplies the address for the parity-dependent formats; it does not override
+the address a DF17/18 frame carries itself.
 
 Comm-B frames always report `mb_format_byte`, the top byte of the MB payload.
 It is decoded as a register only for the format-identified registers (BDS 1,0,

@@ -258,7 +258,11 @@ fn surveillance_fields(frame : @lib.Frame) -> String {
       }
       // The register fields (bds 1,0/1,7/2,0/3,0) follow the format byte;
       // the callsign for BDS 2,0 is part of `reg`.
-      "\"flight_status\":0\{extra}\{fb}\{reg}"
+      let fs_text = match @lib.flight_status_text(r.flight_status) {
+        Some(t) => "\"\{t}\""
+        None => "null"
+      }
+      "\"flight_status\":\{r.flight_status},\"flight_status_text\":\{fs_text}\{extra}\{fb}\{reg}"
     }
     _ => ""
   }
@@ -605,7 +609,14 @@ fn decode_feed(
         match (state.even, state.odd) {
           (Some(e), Some(o)) =>
             latlon = @lib.cpr_airborne_pair(e, o, even_newer=!p.cpr.odd)
-          _ => ()
+          // A lone frame is ambiguous, but a reference resolves it the same
+          // way a single direct frame with --ref does.
+          _ =>
+            match pos_ref {
+              Some((la, lo)) =>
+                latlon = Some(@lib.cpr_airborne_local(p.cpr, la, lo))
+              None => ()
+            }
         }
       }
       @lib.SurfacePosition(s) => {
@@ -630,7 +641,12 @@ fn decode_feed(
               even_newer=!s.cpr.odd,
             )
           }
-          _ => ()
+          _ =>
+            match pos_ref {
+              Some((la, lo)) =>
+                latlon = Some(@lib.cpr_surface_local(s.cpr, la, lo))
+              None => ()
+            }
         }
       }
       _ => ()

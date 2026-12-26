@@ -187,6 +187,8 @@ pub(all) enum CommBRegister {
 /// and never as a guessed register number.
 pub(all) struct CommBReply {
   df : Int32
+  /// The 3-bit FS field of the Comm-B header (bits 5..7).
+  flight_status : Int32
   altitude_ft : Int32?
   squawk : String?
   /// The first eight bits of MB. This is a format identifier only for
@@ -231,6 +233,7 @@ pub fn decode_commb_payload(mb : Int64) -> CommBRegister {
 /// Decode DF20 or DF21's header and the MB payload's register.
 pub fn decode_commb(frame : Frame) -> CommBReply {
   let df = frame.df
+  let fs = get_bits(frame.bytes, 5, 3)
   let ac_or_id = get_bits(frame.bytes, 19, 13)
   let altitude_ft = if df == 20 { altitude_code_to_ft(ac_or_id) } else { None }
   let squawk = if df == 21 { Some(squawk_from_idcode(ac_or_id)) } else { None }
@@ -241,5 +244,13 @@ pub fn decode_commb(frame : Frame) -> CommBReply {
     AircraftIdentification(callsign~) => Some(callsign)
     _ => None
   }
-  { df, altitude_ft, squawk, mb_format_byte, register, callsign, }
+  {
+    df,
+    flight_status: fs,
+    altitude_ft,
+    squawk,
+    mb_format_byte,
+    register,
+    callsign,
+  }
 }
